@@ -1,0 +1,91 @@
+<header class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Welcome back{{ user() ? ', ' + user()!.name : '' }}. Here is what needs attention today.</p>
+  </div>
+  <a mat-flat-button routerLink="/loads">
+    <mat-icon>add</mat-icon>
+    New load
+  </a>
+</header>
+
+<section class="kpis" aria-label="Key figures">
+  @for (kpi of kpis; track kpi.label) {
+    <div class="panel kpi" [class]="kpi.tone">
+      <span class="kpi-icon"><mat-icon>{{ kpi.icon }}</mat-icon></span>
+      <div>
+        <div class="kpi-value">{{ kpi.value }}</div>
+        <div class="muted">{{ kpi.label }}</div>
+      </div>
+    </div>
+  }
+</section>
+
+<div class="grid">
+  <section class="panel loads" aria-labelledby="loads-title">
+    <h2 class="panel-title" id="loads-title"><mat-icon>route</mat-icon>Active loads</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Load</th>
+            <th scope="col">Route</th>
+            <th scope="col">Truck</th>
+            <th scope="col">Status</th>
+            <th scope="col">ETA</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (load of activeLoads; track load.reference) {
+            <tr>
+              <td>
+                <strong>{{ load.reference }}</strong>
+                <div class="muted small">{{ load.client }}</div>
+              </td>
+              <td>{{ load.from }} → {{ load.to }}</td>
+              <td>{{ load.truck }}</td>
+              <td><span class="pill" [class]="load.status">{{ statusLabels[load.status] }}</span></td>
+              <td><span class="pill" [class]="load.eta">{{ etaLabels[load.eta] }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="docs-title">
+    <h2 class="panel-title" id="docs-title">
+      <mat-icon>assignment_late</mat-icon>Documents needing action
+    </h2>
+    <p class="muted small">{{ expiredCount }} expired · {{ documentsNeedingAction.length - expiredCount }} due within 30 days</p>
+    <ul class="doc-list">
+      @for (doc of documentsNeedingAction; track doc.vehicle + doc.kind) {
+        <li>
+          <div>
+            <strong>{{ doc.vehicle }}</strong>
+            <div class="muted small">{{ doc.vehicleType }} · {{ doc.kind }}</div>
+          </div>
+          <span class="pill" [class]="doc.expiresInDays < 0 ? 'expired' : 'due'">
+            {{ expiryText(doc.expiresInDays) }}
+          </span>
+        </li>
+      } @empty {
+        <li class="muted">Nothing expires in the next 30 days.</li>
+      }
+    </ul>
+    <a mat-button routerLink="/compliance">Open compliance overview</a>
+  </section>
+
+  <section class="panel" aria-labelledby="unloads-title">
+    <h2 class="panel-title" id="unloads-title"><mat-icon>public</mat-icon>Unloads by country</h2>
+    <ul class="bars">
+      @for (row of unloads; track row.country) {
+        <li>
+          <span class="bar-label">{{ row.country }}</span>
+          <span class="bar-track"><span class="bar" [style.width]="barWidth(row.count)"></span></span>
+          <span class="bar-value">{{ row.count }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+</div>
