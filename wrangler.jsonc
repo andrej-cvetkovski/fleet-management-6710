@@ -1,0 +1,10 @@
+// Cloudflare Workers config: serves the built Angular app as static files.
+{
+  "name": "fleet-management-6710",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist/fleet-management/browser",
+    // Unknown paths like /dashboard get index.html, so deep links and refreshes work.
+    "not_found_handling": "single-page-application"
+  }
+}
