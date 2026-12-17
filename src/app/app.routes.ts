@@ -2,6 +2,9 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guards';
 
 const comingSoon = () => import('./shared/coming-soon/coming-soon').then((m) => m.ComingSoon);
+const clientForm = () => import('./features/clients/client-form/client-form').then((m) => m.ClientForm);
+const vehicleForm = () => import('./features/vehicles/vehicle-form/vehicle-form').then((m) => m.VehicleForm);
+const driverForm = () => import('./features/drivers/driver-form/driver-form').then((m) => m.DriverForm);
 
 export const routes: Routes = [
   {
@@ -9,6 +12,13 @@ export const routes: Routes = [
     title: 'Sign in · Fleet Management',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
+  },
+  // Printouts sit outside the shell, so the page has no sidebar or toolbar.
+  {
+    path: 'vehicles/:id/repairs/print',
+    title: 'Repair history · Fleet Management',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/vehicles/repairs-print/repairs-print').then((m) => m.RepairsPrint),
   },
   {
     path: '',
@@ -27,30 +37,60 @@ export const routes: Routes = [
         loadComponent: comingSoon,
         data: { heading: 'Loads', icon: 'local_shipping', description: 'All active loads, updating live.' },
       },
+
+      // Vehicles
       {
         path: 'vehicles',
         title: 'Vehicles · Fleet Management',
-        loadComponent: comingSoon,
-        data: { heading: 'Vehicles', icon: 'rv_hookup', description: 'Tractor units and trailers, own and subcontracted.' },
+        loadComponent: () => import('./features/vehicles/vehicle-list/vehicle-list').then((m) => m.VehicleList),
       },
+      { path: 'vehicles/new', title: 'Add vehicle · Fleet Management', loadComponent: vehicleForm },
+      {
+        path: 'vehicles/:id',
+        title: 'Vehicle · Fleet Management',
+        loadComponent: () => import('./features/vehicles/vehicle-detail/vehicle-detail').then((m) => m.VehicleDetail),
+      },
+      { path: 'vehicles/:id/edit', title: 'Edit vehicle · Fleet Management', loadComponent: vehicleForm },
+      {
+        path: 'oil-changes',
+        title: 'Oil changes · Fleet Management',
+        loadComponent: () => import('./features/vehicles/oil-changes/oil-changes').then((m) => m.OilChanges),
+      },
+
+      // Drivers
       {
         path: 'drivers',
         title: 'Drivers · Fleet Management',
-        loadComponent: comingSoon,
-        data: { heading: 'Drivers', icon: 'badge', description: 'Drivers, their current load and driving-time status.' },
+        loadComponent: () => import('./features/drivers/driver-list/driver-list').then((m) => m.DriverList),
       },
+      { path: 'drivers/new', title: 'Add driver · Fleet Management', loadComponent: driverForm },
+      {
+        path: 'drivers/:id',
+        title: 'Driver · Fleet Management',
+        loadComponent: () => import('./features/drivers/driver-detail/driver-detail').then((m) => m.DriverDetail),
+      },
+      { path: 'drivers/:id/edit', title: 'Edit driver · Fleet Management', loadComponent: driverForm },
+
       {
         path: 'compliance',
         title: 'Compliance · Fleet Management',
         loadComponent: comingSoon,
         data: { heading: 'Compliance', icon: 'verified_user', description: 'Every expiring document across the fleet on one screen.' },
       },
+
+      // Clients
       {
         path: 'clients',
         title: 'Clients · Fleet Management',
-        loadComponent: comingSoon,
-        data: { heading: 'Clients', icon: 'apartment', description: 'Clients, their contacts and their loads.' },
+        loadComponent: () => import('./features/clients/client-list/client-list').then((m) => m.ClientList),
       },
+      { path: 'clients/new', title: 'Add client · Fleet Management', loadComponent: clientForm },
+      {
+        path: 'clients/:id',
+        title: 'Client · Fleet Management',
+        loadComponent: () => import('./features/clients/client-detail/client-detail').then((m) => m.ClientDetail),
+      },
+      { path: 'clients/:id/edit', title: 'Edit client · Fleet Management', loadComponent: clientForm },
     ],
   },
   { path: '**', redirectTo: '' },

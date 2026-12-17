@@ -1,0 +1,176 @@
+<a class="back-link" routerLink="/vehicles"><mat-icon>arrow_back</mat-icon>Vehicles</a>
+
+@if (store.loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading vehicle…" /></section>
+} @else if (store.status() === 'error') {
+  <section class="panel">
+    <app-page-state kind="error" icon="error" title="Vehicle could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  </section>
+} @else if (!vehicle()) {
+  <section class="panel">
+    <app-page-state icon="no_crash" title="Vehicle not found" message="It may have been removed, or the link is wrong.">
+      <a mat-stroked-button routerLink="/vehicles">Back to vehicles</a>
+    </app-page-state>
+  </section>
+} @else {
+  @let v = vehicle()!;
+
+  <header class="page-header">
+    <div>
+      <h1 class="plate">{{ v.plate }}</h1>
+      <p>
+        {{ typeLabels[v.type] }}@if (title()) { · {{ title() }} }@if (v.year) { · {{ v.year }} }
+        @if (v.ownership === 'subcontractor') { · <strong>Subcontractor</strong> }
+      </p>
+    </div>
+    <a mat-flat-button [routerLink]="['/vehicles', v.id, 'edit']">
+      <mat-icon>edit</mat-icon>
+      Edit
+    </a>
+  </header>
+
+  <div class="detail-grid">
+    <section class="panel" aria-labelledby="details-title">
+      <h2 class="panel-title" id="details-title"><mat-icon>info</mat-icon>Details</h2>
+      <dl class="facts">
+        <dt>Type</dt>
+        <dd>
+          {{ typeLabels[v.type] }}@if (v.trailerKind) { · {{ trailerKindLabels[v.trailerKind] }} }
+        </dd>
+        <dt>Ownership</dt>
+        <dd>{{ ownershipLabels[v.ownership] }}@if (v.subcontractor) { · {{ v.subcontractor }} }</dd>
+        <dt>Make and model</dt>
+        <dd>{{ title() || '—' }}</dd>
+        <dt>Year</dt>
+        <dd>{{ v.year ?? '—' }}</dd>
+        <dt>VIN</dt>
+        <dd class="mono">{{ v.vin || '—' }}</dd>
+        <dt>Colour</dt>
+        <dd>{{ v.color || '—' }}</dd>
+        @if (v.type === 'tractor') {
+          <dt>Odometer</dt>
+          <dd>{{ v.odometerKm !== null ? (v.odometerKm | number) + ' km' : '—' }}</dd>
+          @if (oil(); as o) {
+            <dt>Oil change</dt>
+            <dd>
+              <span class="pill" [class]="oilPillClass[o.status]">{{ oilText(o) }}</span>
+              @if (o.last) {
+                <div class="muted small">
+                  Last {{ o.last.date | date: 'd MMM y' }} at {{ o.last.odometerKm | number }} km · next at {{ o.nextDueKm | number }} km
+                </div>
+              }
+            </dd>
+          }
+        }
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="docs-title">
+      <h2 class="panel-title" id="docs-title"><mat-icon>verified_user</mat-icon>Documents</h2>
+      <ul class="docs">
+        @for (doc of documents(); track doc.kind) {
+          <li>
+            <div>
+              <strong>{{ doc.label }}</strong>
+              <div class="muted small">{{ doc.date ? (doc.date | date: 'd MMM y') : 'No date entered' }}</div>
+            </div>
+            <span class="pill" [class]="doc.status">{{ doc.status === 'ok' ? 'OK' : expiryText(doc.date) }}</span>
+          </li>
+        }
+      </ul>
+
+      <h3 class="sub-title">{{ v.type === 'tractor' ? 'Trailer and driver' : 'Tractor and driver' }}</h3>
+      <dl class="facts">
+        <dt>{{ v.type === 'tractor' ? 'Trailer' : 'Tractor' }}</dt>
+        <dd>
+          @if (coupled(); as c) {
+            <a class="plate" [routerLink]="['/vehicles', c.id]">{{ c.plate }}</a>
+          } @else {
+            <span class="muted">Not coupled</span>
+          }
+        </dd>
+        <dt>Driver</dt>
+        <dd>
+          @for (d of assignedDrivers(); track d.id; let last = $last) {
+            <a [routerLink]="['/drivers', d.id]">{{ d.firstName }} {{ d.lastName }}</a>@if (!last) {,&nbsp;}
+          } @empty {
+            <span class="muted">No driver assigned</span>
+          }
+        </dd>
+      </dl>
+    </section>
+
+    @if (!tracksRepairs(v)) {
+      <section class="panel wide" aria-labelledby="repairs-title">
+        <h2 class="panel-title" id="repairs-title"><mat-icon>build</mat-icon>Repairs and service</h2>
+        <app-page-state
+          icon="handshake"
+          title="Not tracked for subcontractor vehicles"
+          message="Repairs, services and oil changes are the subcontractor's responsibility."
+        />
+      </section>
+    } @else {
+    <section class="panel wide" aria-labelledby="repairs-title">
+      <div class="panel-head">
+        <h2 class="panel-title" id="repairs-title"><mat-icon>build</mat-icon>Repairs and service</h2>
+        <div class="actions">
+          @if (repairs().length) {
+            <a mat-stroked-button [routerLink]="['/vehicles', v.id, 'repairs', 'print']">
+              <mat-icon>print</mat-icon>
+              Print
+            </a>
+          } @else {
+            <button mat-stroked-button disabled><mat-icon>print</mat-icon>Print</button>
+          }
+          <button mat-flat-button (click)="openRepair()">
+            <mat-icon>add</mat-icon>
+            Add repair
+          </button>
+        </div>
+      </div>
+
+      @if (repairsStore.loading()) {
+        <app-page-state kind="loading" title="Loading repairs…" />
+      } @else if (repairs().length === 0) {
+        <app-page-state icon="build" title="No repairs logged yet" message="Log each repair or service so the history is in one place." />
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Type</th>
+                <th scope="col">What was done</th>
+                <th scope="col" class="num">Odometer</th>
+                <th scope="col">Workshop</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of repairs(); track r.id) {
+                <tr>
+                  <td>{{ r.date | date: 'd MMM y' }}</td>
+                  <td><span class="kind" [class.oil]="r.kind === 'oil'">{{ kindLabels[r.kind] }}</span></td>
+                  <td class="wrap">{{ r.description }}</td>
+                  <td class="num">{{ r.odometerKm !== null ? (r.odometerKm | number) + ' km' : '—' }}</td>
+                  <td>{{ r.workshop || '—' }}</td>
+                  <td class="row-actions">
+                    <button mat-icon-button (click)="openRepair(r)" [attr.aria-label]="'Edit repair from ' + r.date" matTooltip="Edit">
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button mat-icon-button (click)="deleteRepair(r)" [attr.aria-label]="'Delete repair from ' + r.date" matTooltip="Delete">
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+    }
+  </div>
+}

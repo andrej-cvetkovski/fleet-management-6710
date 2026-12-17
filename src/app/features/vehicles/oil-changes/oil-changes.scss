@@ -1,0 +1,243 @@
+/* Status palette (good / warning / critical). Colour never carries meaning alone: every bar has an icon and a label. */
+:host {
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --label-w: 112px;
+  --value-w: 176px;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.overdue mat-icon,
+.status-icon.overdue {
+  color: var(--critical);
+}
+.due mat-icon,
+.status-icon.due {
+  color: #b47a00;
+}
+.ok mat-icon,
+.status-icon.ok {
+  color: var(--good);
+}
+.unknown mat-icon,
+.status-icon.unknown {
+  color: var(--mat-sys-outline);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+
+  &.ok { background: var(--good); }
+  &.due { background: var(--warning); }
+  &.overdue { background: var(--critical); }
+}
+
+.limit-swatch {
+  width: 16px;
+  border-top: 1.5px dashed var(--mat-sys-on-surface-variant);
+}
+
+/* Plot: label | bar track | value. The overlay spans the track column of every row. */
+.plot {
+  position: relative;
+  padding: 22px 0 24px;
+}
+
+.overlay {
+  position: absolute;
+  top: 0;
+  bottom: 24px;
+  left: var(--label-w);
+  right: var(--value-w);
+  pointer-events: none;
+}
+
+.grid {
+  position: absolute;
+  top: 22px;
+  bottom: 0;
+  border-left: 1px solid #e7e7e7;
+}
+
+.limit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  border-left: 1.5px dashed var(--mat-sys-on-surface-variant);
+}
+
+.limit-label {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  white-space: nowrap;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--label-w) 1fr var(--value-w);
+  align-items: center;
+  min-height: 34px;
+
+  &:hover .track,
+  &:focus-within .track {
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  &:hover .tip,
+  &:focus-within .tip {
+    display: block;
+  }
+}
+
+.plate {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 13px;
+  color: var(--mat-sys-on-surface);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--mat-sys-primary);
+    text-decoration: underline;
+  }
+}
+
+.track {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+/* Thin bar, square at the baseline, 4px rounded data end. */
+.bar {
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+
+  &.ok { background: var(--good); }
+  &.due { background: var(--warning); }
+  &.overdue { background: var(--critical); }
+}
+
+.no-data {
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+  font-style: italic;
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  font: var(--mat-sys-label-large);
+  white-space: nowrap;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.tip {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% - 4px);
+  left: var(--label-w);
+  min-width: 240px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  font: var(--mat-sys-body-small);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+  pointer-events: none;
+}
+
+.axis {
+  position: absolute;
+  left: var(--label-w);
+  right: var(--value-w);
+  bottom: 0;
+  height: 20px;
+
+  span {
+    position: absolute;
+    transform: translateX(-50%);
+    font: var(--mat-sys-label-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+.num {
+  text-align: right;
+}
+
+.actions {
+  text-align: right;
+}
+
+.pill mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+@media (max-width: 599.98px) {
+  :host {
+    --label-w: 92px;
+    --value-w: 34px;
+  }
+
+  /* On phones the value column keeps only the icon; the table below has the numbers. */
+  .value span {
+    display: none;
+  }
+}

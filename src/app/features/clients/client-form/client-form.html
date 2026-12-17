@@ -1,0 +1,182 @@
+<a class="back-link" [routerLink]="isEdit() ? ['/clients', id()] : '/clients'">
+  <mat-icon>arrow_back</mat-icon>{{ isEdit() ? 'Back to client' : 'Clients' }}
+</a>
+
+@if (isEdit() && store.loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading client…" /></section>
+} @else if (isEdit() && !existing()) {
+  <section class="panel">
+    <app-page-state icon="domain_disabled" title="Client not found" message="It may have been removed, or the link is wrong.">
+      <a mat-stroked-button routerLink="/clients">Back to clients</a>
+    </app-page-state>
+  </section>
+} @else {
+  <header class="page-header">
+    <div>
+      <h1>{{ isEdit() ? 'Edit client' : 'Add client' }}</h1>
+      <p>Fields marked * are required.</p>
+    </div>
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <section class="panel form-section" aria-labelledby="company-title">
+      <h2 class="panel-title" id="company-title"><mat-icon>apartment</mat-icon>Company</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline" class="span-2">
+          <mat-label>Client name</mat-label>
+          <input matInput formControlName="name" required autocomplete="organization" />
+          @if (form.controls.name.hasError('required')) {
+            <mat-error>Enter the client's name.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>VAT number</mat-label>
+          <input matInput formControlName="vatNumber" />
+          <mat-hint>With country prefix, e.g. DE281745390</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Timocom ID</mat-label>
+          <input matInput formControlName="timocomId" inputmode="numeric" />
+          @if (form.controls.timocomId.hasError('pattern')) {
+            <mat-error>Use digits only (3–10).</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    </section>
+
+    <section class="panel form-section" aria-labelledby="address-title">
+      <h2 class="panel-title" id="address-title"><mat-icon>location_on</mat-icon>Address</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline" class="span-2">
+          <mat-label>Street address</mat-label>
+          <input matInput formControlName="street1" required autocomplete="address-line1" />
+          @if (form.controls.street1.hasError('required')) {
+            <mat-error>Enter the street address.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="span-2">
+          <mat-label>Address line 2</mat-label>
+          <input matInput formControlName="street2" autocomplete="address-line2" />
+          <mat-hint>Building, warehouse or hall (optional)</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>City</mat-label>
+          <input matInput formControlName="city" required [matAutocomplete]="cityAuto" />
+          <mat-autocomplete #cityAuto="matAutocomplete" [displayWith]="cityLabel" autoActiveFirstOption>
+            @for (city of cityOptions(); track city.id) {
+              <mat-option [value]="city">{{ cityLabel(city) }}</mat-option>
+            } @empty {
+              <mat-option disabled>No city matches. Check the spelling.</mat-option>
+            }
+          </mat-autocomplete>
+          @if (selectedCountry()) {
+            <mat-hint>Country: {{ selectedCountry() }}</mat-hint>
+          } @else {
+            <mat-hint>Start typing, then pick from the list</mat-hint>
+          }
+          @if (form.controls.city.hasError('required')) {
+            <mat-error>Pick the city.</mat-error>
+          } @else if (form.controls.city.hasError('notFromList')) {
+            <mat-error>Pick a city from the list.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Postal code</mat-label>
+          <input matInput formControlName="postalCode" autocomplete="postal-code" />
+        </mat-form-field>
+      </div>
+    </section>
+
+    <section class="panel form-section" aria-labelledby="payment-title">
+      <h2 class="panel-title" id="payment-title"><mat-icon>account_balance</mat-icon>Payment</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>IBAN</mat-label>
+          <input matInput formControlName="iban" autocapitalize="characters" spellcheck="false" />
+          <mat-hint>Spaces are fine</mat-hint>
+          @if (form.controls.iban.hasError('iban')) {
+            <mat-error>This IBAN isn't valid. Check for a typo.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>SWIFT / BIC</mat-label>
+          <input matInput formControlName="swift" autocapitalize="characters" spellcheck="false" />
+          @if (form.controls.swift.hasError('swift')) {
+            <mat-error>Use 8 or 11 characters, e.g. BKMUDEMMXXX.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    </section>
+
+    <section class="panel form-section" aria-labelledby="contacts-title">
+      <h2 class="panel-title" id="contacts-title"><mat-icon>contacts</mat-icon>Contacts</h2>
+
+      <div formArrayName="contacts">
+        @for (group of contacts.controls; track group; let i = $index) {
+          <fieldset class="contact" [formGroupName]="i">
+            <legend class="visually-hidden">Contact {{ i + 1 }}</legend>
+            <div class="form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Name</mat-label>
+                <input matInput formControlName="name" required />
+                @if (group.controls.name.hasError('required')) {
+                  <mat-error>Enter a name.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Role</mat-label>
+                <input matInput formControlName="role" placeholder="Dispatch, Accounting…" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Phone</mat-label>
+                <input matInput formControlName="phone" type="tel" />
+                @if (group.controls.phone.hasError('phone')) {
+                  <mat-error>Use digits, spaces and an optional +.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Email</mat-label>
+                <input matInput formControlName="email" type="email" />
+                @if (group.controls.email.hasError('email')) {
+                  <mat-error>That doesn't look like an email address.</mat-error>
+                }
+              </mat-form-field>
+            </div>
+            <button mat-button type="button" class="remove" (click)="removeContact(i)" [attr.aria-label]="'Remove contact ' + (i + 1)">
+              <mat-icon>delete</mat-icon>
+              Remove
+            </button>
+          </fieldset>
+        } @empty {
+          <p class="muted">No contacts yet.</p>
+        }
+      </div>
+
+      <button mat-stroked-button type="button" (click)="addContact()">
+        <mat-icon>person_add</mat-icon>
+        Add contact
+      </button>
+    </section>
+
+    @if (error(); as message) {
+      <div class="form-error" role="alert"><mat-icon>error</mat-icon>{{ message }}</div>
+    }
+
+    <div class="form-actions">
+      <a mat-button [routerLink]="isEdit() ? ['/clients', id()] : '/clients'">Cancel</a>
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="20" aria-label="Saving" />
+        } @else {
+          {{ isEdit() ? 'Save changes' : 'Add client' }}
+        }
+      </button>
+    </div>
+  </form>
+}

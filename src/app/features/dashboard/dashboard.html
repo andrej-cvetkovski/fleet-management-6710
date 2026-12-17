@@ -10,7 +10,7 @@
 </header>
 
 <section class="kpis" aria-label="Key figures">
-  @for (kpi of kpis; track kpi.label) {
+  @for (kpi of kpis(); track kpi.label) {
     <div class="panel kpi" [class]="kpi.tone">
       <span class="kpi-icon"><mat-icon>{{ kpi.icon }}</mat-icon></span>
       <div>
@@ -57,22 +57,27 @@
     <h2 class="panel-title" id="docs-title">
       <mat-icon>assignment_late</mat-icon>Documents needing action
     </h2>
-    <p class="muted small">{{ expiredCount }} expired · {{ documentsNeedingAction.length - expiredCount }} due within 30 days</p>
-    <ul class="doc-list">
-      @for (doc of documentsNeedingAction; track doc.vehicle + doc.kind) {
-        <li>
-          <div>
-            <strong>{{ doc.vehicle }}</strong>
-            <div class="muted small">{{ doc.vehicleType }} · {{ doc.kind }}</div>
-          </div>
-          <span class="pill" [class]="doc.expiresInDays < 0 ? 'expired' : 'due'">
-            {{ expiryText(doc.expiresInDays) }}
-          </span>
-        </li>
-      } @empty {
-        <li class="muted">Nothing expires in the next 30 days.</li>
+    @if (vehicles.loading()) {
+      <p class="muted" role="status">Loading documents…</p>
+    } @else {
+      <p class="muted small">{{ docCounts().expired }} expired · {{ docCounts().due }} due within 30 days</p>
+      <ul class="doc-list">
+        @for (doc of topDocuments(); track doc.vehicle.id + doc.kind) {
+          <li>
+            <div>
+              <a class="row-link" [routerLink]="['/vehicles', doc.vehicle.id]">{{ doc.vehicle.plate }}</a>
+              <div class="muted small">{{ doc.vehicle.type === 'tractor' ? 'Tractor' : 'Trailer' }} · {{ doc.label }}</div>
+            </div>
+            <span class="pill" [class]="doc.status">{{ expiryText(doc.date) }}</span>
+          </li>
+        } @empty {
+          <li class="muted">Nothing expires in the next 30 days.</li>
+        }
+      </ul>
+      @if (documentsNeedingAction().length > topDocuments().length) {
+        <p class="muted small">and {{ documentsNeedingAction().length - topDocuments().length }} more</p>
       }
-    </ul>
+    }
     <a mat-button routerLink="/compliance">Open compliance overview</a>
   </section>
 

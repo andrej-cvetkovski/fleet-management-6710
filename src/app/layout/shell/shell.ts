@@ -21,6 +21,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { path: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
   { path: '/loads', label: 'Loads', icon: 'local_shipping' },
   { path: '/vehicles', label: 'Vehicles', icon: 'rv_hookup' },
+  { path: '/oil-changes', label: 'Oil changes', icon: 'oil_barrel' },
   { path: '/drivers', label: 'Drivers', icon: 'badge' },
   { path: '/compliance', label: 'Compliance', icon: 'verified_user' },
   { path: '/clients', label: 'Clients', icon: 'apartment' },

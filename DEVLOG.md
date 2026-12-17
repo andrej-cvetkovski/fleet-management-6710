@@ -13,3 +13,37 @@
 - Tests: `AuthService` (wrong password, sign-in, sign-out) and the app bootstrap.
 
 **Next:** Supabase project and schema, seed script, then Vehicles and Compliance.
+
+## 2026-12-17: Hosting and clients
+
+- **Hosting:** the app is live on Cloudflare Workers (static assets) and deploys on every push to `main`. `wrangler.jsonc` turns on the single-page-app fallback so deep links work, and `.node-version` pins Node 24.
+- **Clients:** list (`/clients`) with search across name, VAT number, city and contacts, plus a country filter. Detail page (`/clients/:id`) with address, VAT, Timocom ID, IBAN (copy button), SWIFT, contacts and the client's loads. Add and edit (`/clients/new`, `/clients/:id/edit`) on one form.
+- **Clean locations:** one lookup list of countries (ISO code + English name) and cities (with coordinates). The city is picked from the list, and the country comes from the city, so the old duplicates ("Тетов" / "Тетово" / "ТЕТ", "Croatia" / "Хрватска") can't come back.
+- **Data quality:** IBANs are checked with the mod-97 checksum, SWIFT codes by format. Duplicate client names or VAT numbers are refused.
+- **Simplified from the old system:** contacts live on the client instead of on a separate page. Dropped the duplicate country names, the numeric code, ISO3, the domestic bank account (a Macedonian IBAN contains it), the export buttons and the page-size selector.
+- **Shared pieces:** a `page-state` component gives every screen the same loading, empty, error and not-found look.
+- **Data:** 18 made-up clients in 12 countries, stored in `localStorage` until Supabase is set up, so added and edited clients survive a refresh.
+- Tests: IBAN/SWIFT validators and the client store (load, create, normalize, duplicates, update). 20 tests pass.
+
+## 2026-12-17 (later): Vehicles, drivers and repairs
+
+- **Vehicles** (`/vehicles`): one list for tractors and trailers, own and subcontracted, replacing the old "own", "subcontractor" and six expiry pages. Filters: type, ownership, document status (needs action / expired / due / OK), plus search by plate, VIN, make or driver. A summary bar counts vehicles with expired or soon-due documents and filters on click.
+- **Vehicle detail** (`/vehicles/:id`): details, the three documents with expiry status, the coupled trailer or tractor, the driver, and the repair log.
+- **Add/edit vehicle**: tractor/trailer and own/subcontractor switches. Trailer type and coupling appear only for trailers. Coupling a trailer uncouples the tractor's previous trailer. Plates are normalized ("sk4821ab" becomes "SK 4821 AB"), so duplicates are caught however they are typed.
+- **Repairs**: add, edit and delete in a dialog (date, what was done, odometer, next service km, workshop). **Print** opens `/vehicles/:id/repairs/print`, a clean A4 page outside the app shell that opens the browser's print dialog by itself (printer, pages, PDF). An optional date range limits what is printed.
+- **Drivers** (`/drivers`): list with phone, tractor, trailer and current load. Detail page with a placeholder for driving time. Add/edit with up to three phones (as in the old system), the tractor, and an Active switch.
+- **Dashboard**: "Documents needing action" now comes from the real vehicle data.
+- **Expiry rules** (`shared/expiry.ts`): pure functions for expired / due within 30 days / OK / no date, counting calendar days so daylight-saving changes and late-evening use don't shift results.
+- **Shared store base** (`shared/local-table.ts`): clients, vehicles, drivers and repairs share one loading/saving base, ready to swap for Supabase.
+- **Left out**: the old PIN 1–3 fields (dropped for good). The equipment checklist and deleting vehicles are left for later.
+- Tests: 39 pass (expiry rules, vehicle coupling and duplicates, repairs, drivers, clients, validators).
+
+## 2026-12-17 (evening): Oil changes
+
+- **Rule:** engine oil is changed every 60,000 km; "due soon" in the last 5,000 km. Pure functions in `features/vehicles/oil.ts`, unit-tested.
+- **Oil changes page** (`/oil-changes`, in the sidebar): one bar per own tractor showing km driven since its last oil change, a dashed line at the 60,000 km limit, status colour plus an icon and text on every bar (never colour alone), a hover/focus tooltip with the dates and readings, and a table with the same numbers. "Log oil change" opens the repair dialog pre-filled with the type and the current odometer.
+- **Repair types:** Oil change, Tyres, Repair, Other. The manual "Next service" field is gone; the next oil change is worked out from the rule. An oil change needs an odometer reading.
+- **Odometer:** tractors have a current odometer, which moves up automatically when a repair with a higher reading is logged.
+- **Subcontractor vehicles:** no repairs, services or oil changes. The vehicle page shows a note instead of the repair log, the print page refuses, and the store rejects them.
+- Tests: 50 pass.
+- **Removed the truck phone** from vehicles: trucks don't have their own number. Phone numbers live on drivers only.

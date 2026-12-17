@@ -1,0 +1,94 @@
+@if (!ready()) {
+  <app-page-state kind="loading" title="Preparing the printout…" />
+} @else if (!vehicle()) {
+  <app-page-state icon="no_crash" title="Vehicle not found" message="It may have been removed, or the link is wrong.">
+    <a mat-stroked-button routerLink="/vehicles">Back to vehicles</a>
+  </app-page-state>
+} @else if (!tracksRepairs(vehicle()!)) {
+  <app-page-state icon="handshake" title="Repairs are not tracked for subcontractor vehicles">
+    <a mat-stroked-button [routerLink]="['/vehicles', vehicle()!.id]">Back to vehicle</a>
+  </app-page-state>
+} @else {
+  @let v = vehicle()!;
+
+  <div class="toolbar no-print">
+    <a mat-button [routerLink]="['/vehicles', v.id]"><mat-icon>arrow_back</mat-icon>Back to vehicle</a>
+    <span class="spacer"></span>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>From</mat-label>
+      <input matInput type="date" [value]="from()" (change)="from.set($any($event.target).value)" [max]="to() || null" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>To</mat-label>
+      <input matInput type="date" [value]="to()" (change)="to.set($any($event.target).value)" [min]="from() || null" />
+    </mat-form-field>
+    <button mat-flat-button (click)="print()">
+      <mat-icon>print</mat-icon>
+      Print
+    </button>
+  </div>
+
+  <article class="sheet" aria-label="Printable repair history">
+    <header class="sheet-head">
+      <div>
+        <div class="brand">Fleet Management</div>
+        <h1>Repair history · {{ v.plate }}</h1>
+      </div>
+      <div class="printed">
+        Printed {{ printedAt | date: 'd MMM y, HH:mm' }}
+        @if (user(); as u) {
+          <br />by {{ u.name }}
+        }
+      </div>
+    </header>
+
+    <dl class="vehicle">
+      <div><dt>Type</dt><dd>{{ typeLabels[v.type] }}@if (v.trailerKind) { · {{ trailerKindLabels[v.trailerKind] }} }</dd></div>
+      <div><dt>Make and model</dt><dd>{{ title() || '—' }}</dd></div>
+      <div><dt>Year</dt><dd>{{ v.year ?? '—' }}</dd></div>
+      <div><dt>VIN</dt><dd>{{ v.vin || '—' }}</dd></div>
+      <div><dt>Ownership</dt><dd>{{ ownershipLabels[v.ownership] }}@if (v.subcontractor) { · {{ v.subcontractor }} }</dd></div>
+      <div>
+        <dt>Period</dt>
+        <dd>
+          @if (from() || to()) {
+            {{ from() ? (from() | date: 'd MMM y') : 'start' }} – {{ to() ? (to() | date: 'd MMM y') : 'today' }}
+          } @else {
+            All repairs
+          }
+        </dd>
+      </div>
+    </dl>
+
+    @if (repairs().length === 0) {
+      <p class="empty">No repairs in this period.</p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Date</th>
+            <th scope="col">Type</th>
+            <th scope="col">What was done</th>
+            <th scope="col" class="num">Odometer</th>
+            <th scope="col">Workshop</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of repairs(); track r.id; let i = $index) {
+            <tr>
+              <td>{{ i + 1 }}</td>
+              <td class="nowrap">{{ r.date | date: 'dd.MM.yyyy' }}</td>
+              <td class="nowrap">{{ kindLabels[r.kind] }}</td>
+              <td>{{ r.description }}</td>
+              <td class="num nowrap">{{ r.odometerKm !== null ? (r.odometerKm | number) + ' km' : '' }}</td>
+              <td>{{ r.workshop }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    <footer class="sheet-foot">{{ repairs().length }} {{ repairs().length === 1 ? 'entry' : 'entries' }}</footer>
+  </article>
+}

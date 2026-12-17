@@ -1,0 +1,129 @@
+<header class="page-header">
+  <div>
+    <h1>Vehicles</h1>
+    <p>Tractor units and trailers, own and subcontracted, with their document status.</p>
+  </div>
+  <a mat-flat-button routerLink="/vehicles/new">
+    <mat-icon>add</mat-icon>
+    Add vehicle
+  </a>
+</header>
+
+@if (!store.loading() && store.status() === 'ready' && store.items().length) {
+  <div class="summary" aria-label="Fleet summary">
+    <span><strong>{{ summary().tractors }}</strong> tractors</span>
+    <span><strong>{{ summary().trailers }}</strong> trailers</span>
+    <button type="button" class="pill expired" (click)="docFilter.set('expired')" [attr.aria-pressed]="docFilter() === 'expired'">
+      <mat-icon>error</mat-icon>{{ summary().expired }} with expired documents
+    </button>
+    <button type="button" class="pill due" (click)="docFilter.set('due')" [attr.aria-pressed]="docFilter() === 'due'">
+      <mat-icon>schedule</mat-icon>{{ summary().due }} due within 30 days
+    </button>
+  </div>
+}
+
+<section class="panel">
+  @if (store.loading()) {
+    <app-page-state kind="loading" title="Loading vehicles…" />
+  } @else if (store.status() === 'error') {
+    <app-page-state kind="error" icon="error" title="Vehicles could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  } @else if (store.items().length === 0) {
+    <app-page-state icon="local_shipping" title="No vehicles yet" message="Add your tractor units and trailers to track their documents and repairs.">
+      <a mat-flat-button routerLink="/vehicles/new">Add vehicle</a>
+    </app-page-state>
+  } @else {
+    <div class="filters">
+      <mat-button-toggle-group
+        [value]="typeFilter()"
+        (change)="typeFilter.set($event.value)"
+        aria-label="Vehicle type"
+        hideSingleSelectionIndicator
+      >
+        <mat-button-toggle value="">All</mat-button-toggle>
+        <mat-button-toggle value="tractor">Tractors</mat-button-toggle>
+        <mat-button-toggle value="trailer">Trailers</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+        <mat-label>Search</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Plate, VIN, make, driver…" />
+        @if (query()) {
+          <button mat-icon-button matSuffix (click)="query.set('')" aria-label="Clear search"><mat-icon>close</mat-icon></button>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Ownership</mat-label>
+        <mat-select [value]="ownershipFilter()" (valueChange)="ownershipFilter.set($event)">
+          <mat-option value="">All</mat-option>
+          <mat-option value="own">Own</mat-option>
+          <mat-option value="subcontractor">Subcontractor</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Documents</mat-label>
+        <mat-select [value]="docFilter()" (valueChange)="docFilter.set($event)">
+          <mat-option value="">All</mat-option>
+          <mat-option value="action">Needs action</mat-option>
+          <mat-option value="expired">Expired</mat-option>
+          <mat-option value="due">Due within 30 days</mat-option>
+          <mat-option value="ok">OK</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <p class="muted count" role="status">
+      {{ filtered().length }} of {{ store.items().length }} vehicles
+      @if (hasFilters()) {
+        · <button type="button" class="link-button" (click)="clearFilters()">Clear filters</button>
+      }
+    </p>
+
+    @if (filtered().length === 0) {
+      <app-page-state icon="search_off" title="No vehicles match" message="Try a different search or filter.">
+        <button mat-stroked-button (click)="clearFilters()">Clear filters</button>
+      </app-page-state>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table clickable">
+          <thead>
+            <tr>
+              <th scope="col">Plate</th>
+              <th scope="col">Type</th>
+              <th scope="col" class="hide-sm">Coupled with</th>
+              <th scope="col" class="hide-md">Driver</th>
+              <th scope="col" class="hide-md">Ownership</th>
+              <th scope="col">Documents</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filtered(); track row.vehicle.id) {
+              <tr (click)="open(row)">
+                <td>
+                  <a class="row-link plate" [routerLink]="['/vehicles', row.vehicle.id]" (click)="$event.stopPropagation()">
+                    {{ row.vehicle.plate }}
+                  </a>
+                  <div class="muted small">{{ row.title }}@if (row.vehicle.year) { · {{ row.vehicle.year }} }</div>
+                </td>
+                <td>{{ row.kind }}</td>
+                <td class="hide-sm">{{ row.coupled?.plate ?? '—' }}</td>
+                <td class="hide-md">{{ row.drivers || '—' }}</td>
+                <td class="hide-md">
+                  {{ ownershipLabels[row.vehicle.ownership] }}
+                  @if (row.vehicle.subcontractor) {
+                    <div class="muted small">{{ row.vehicle.subcontractor }}</div>
+                  }
+                </td>
+                <td><span class="pill" [class]="row.worst.status">{{ row.worstText }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

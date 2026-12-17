@@ -1,0 +1,60 @@
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+
+  button.pill {
+    border: none;
+    cursor: pointer;
+    padding: 4px 12px;
+
+    &[aria-pressed='true'] {
+      outline: 2px solid currentColor;
+    }
+  }
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+
+  .search {
+    flex: 1 1 240px;
+  }
+
+  mat-form-field:not(.search) {
+    flex: 0 1 180px;
+  }
+}
+
+.count {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.plate {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 1099.98px) {
+  .hide-md {
+    display: none;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .hide-sm {
+    display: none;
+  }
+}

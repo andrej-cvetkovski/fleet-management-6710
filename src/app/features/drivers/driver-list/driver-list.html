@@ -1,0 +1,93 @@
+<header class="page-header">
+  <div>
+    <h1>Drivers</h1>
+    <p>Who drives which truck, how to reach them, and what they are carrying now.</p>
+  </div>
+  <a mat-flat-button routerLink="/drivers/new">
+    <mat-icon>person_add</mat-icon>
+    Add driver
+  </a>
+</header>
+
+<section class="panel">
+  @if (store.loading()) {
+    <app-page-state kind="loading" title="Loading drivers…" />
+  } @else if (store.status() === 'error') {
+    <app-page-state kind="error" icon="error" title="Drivers could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  } @else if (store.items().length === 0) {
+    <app-page-state icon="badge" title="No drivers yet" message="Add your drivers and assign them to a tractor.">
+      <a mat-flat-button routerLink="/drivers/new">Add driver</a>
+    </app-page-state>
+  } @else {
+    <div class="filters">
+      <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+        <mat-label>Search</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Name, phone, plate…" />
+        @if (query()) {
+          <button mat-icon-button matSuffix (click)="query.set('')" aria-label="Clear search"><mat-icon>close</mat-icon></button>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Status</mat-label>
+        <mat-select [value]="statusFilter()" (valueChange)="statusFilter.set($event)">
+          <mat-option value="active">Active</mat-option>
+          <mat-option value="inactive">Inactive</mat-option>
+          <mat-option value="">All</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <p class="muted count" role="status">{{ filtered().length }} of {{ store.items().length }} drivers</p>
+
+    @if (filtered().length === 0) {
+      <app-page-state icon="search_off" title="No drivers match" message="Try a different search or status.">
+        <button mat-stroked-button (click)="clearFilters()">Clear filters</button>
+      </app-page-state>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table clickable">
+          <thead>
+            <tr>
+              <th scope="col">Driver</th>
+              <th scope="col" class="hide-sm">Phone</th>
+              <th scope="col">Tractor</th>
+              <th scope="col" class="hide-md">Trailer</th>
+              <th scope="col" class="hide-sm">Current load</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filtered(); track row.driver.id) {
+              <tr (click)="open(row)" [class.inactive]="!row.driver.active">
+                <td>
+                  <a class="row-link" [routerLink]="['/drivers', row.driver.id]" (click)="$event.stopPropagation()">{{ row.name }}</a>
+                  @if (!row.driver.active) {
+                    <div class="muted small">Inactive</div>
+                  }
+                </td>
+                <td class="hide-sm">
+                  {{ row.driver.phones[0] || '—' }}
+                  @if (row.driver.phones.length > 1) {
+                    <span class="muted small"> +{{ row.driver.phones.length - 1 }}</span>
+                  }
+                </td>
+                <td class="mono">{{ row.tractor?.plate ?? '—' }}</td>
+                <td class="mono hide-md">{{ row.trailer?.plate ?? '—' }}</td>
+                <td class="hide-sm">
+                  @if (row.load; as load) {
+                    {{ load.reference }}
+                    <div class="muted small">{{ load.from }} → {{ load.to }}</div>
+                  } @else {
+                    <span class="muted">No active load</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

@@ -1,0 +1,162 @@
+<a class="back-link" [routerLink]="isEdit() ? ['/vehicles', id()] : '/vehicles'">
+  <mat-icon>arrow_back</mat-icon>{{ isEdit() ? 'Back to vehicle' : 'Vehicles' }}
+</a>
+
+@if (isEdit() && store.loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading vehicle…" /></section>
+} @else if (isEdit() && !existing()) {
+  <section class="panel">
+    <app-page-state icon="no_crash" title="Vehicle not found" message="It may have been removed, or the link is wrong.">
+      <a mat-stroked-button routerLink="/vehicles">Back to vehicles</a>
+    </app-page-state>
+  </section>
+} @else {
+  <header class="page-header">
+    <div>
+      <h1>{{ isEdit() ? 'Edit vehicle' : 'Add vehicle' }}</h1>
+      <p>Fields marked * are required.</p>
+    </div>
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="narrow-form">
+    <section class="panel form-section" aria-labelledby="vehicle-title">
+      <h2 class="panel-title" id="vehicle-title"><mat-icon>local_shipping</mat-icon>Vehicle</h2>
+
+      <div class="toggles">
+        <div>
+          <div class="toggle-label" id="type-label">Type</div>
+          <mat-button-toggle-group formControlName="type" aria-labelledby="type-label" hideSingleSelectionIndicator>
+            <mat-button-toggle value="tractor">Tractor unit</mat-button-toggle>
+            <mat-button-toggle value="trailer">Trailer</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+        <div>
+          <div class="toggle-label" id="ownership-label">Ownership</div>
+          <mat-button-toggle-group formControlName="ownership" aria-labelledby="ownership-label" hideSingleSelectionIndicator>
+            <mat-button-toggle value="own">Own</mat-button-toggle>
+            <mat-button-toggle value="subcontractor">Subcontractor</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        @if (ownership() === 'subcontractor') {
+          <mat-form-field appearance="outline" class="span-2">
+            <mat-label>Subcontractor company</mat-label>
+            <input matInput formControlName="subcontractor" required />
+            @if (form.controls.subcontractor.hasError('required')) {
+              <mat-error>Enter the company that owns the vehicle.</mat-error>
+            }
+          </mat-form-field>
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Plate</mat-label>
+          <input matInput formControlName="plate" required autocapitalize="characters" spellcheck="false" />
+          <mat-hint>e.g. SK 4821 AB</mat-hint>
+          @if (form.controls.plate.hasError('required')) {
+            <mat-error>Enter the plate.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>VIN (chassis number)</mat-label>
+          <input matInput formControlName="vin" autocapitalize="characters" spellcheck="false" />
+          @if (form.controls.vin.hasError('pattern')) {
+            <mat-error>Use 11–17 letters and digits.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Make</mat-label>
+          <input matInput formControlName="make" placeholder="Volvo, Schmitz Cargobull…" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Model</mat-label>
+          <input matInput formControlName="model" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Year of manufacture</mat-label>
+          <input matInput type="number" formControlName="year" min="1980" [max]="maxYear" inputmode="numeric" />
+          @if (form.controls.year.invalid) {
+            <mat-error>Enter a year between 1980 and {{ maxYear }}.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Colour</mat-label>
+          <input matInput formControlName="color" />
+        </mat-form-field>
+
+        @if (type() === 'tractor') {
+          <mat-form-field appearance="outline">
+            <mat-label>Current odometer (km)</mat-label>
+            <input matInput type="number" formControlName="odometerKm" min="0" inputmode="numeric" />
+            <mat-hint>Used for the 60,000 km oil-change rule</mat-hint>
+            @if (form.controls.odometerKm.hasError('min')) {
+              <mat-error>Can't be negative.</mat-error>
+            }
+          </mat-form-field>
+        } @else {
+          <mat-form-field appearance="outline">
+            <mat-label>Trailer type</mat-label>
+            <mat-select formControlName="trailerKind" required>
+              @for (kind of trailerKinds; track kind[0]) {
+                <mat-option [value]="kind[0]">{{ kind[1] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Coupled to tractor</mat-label>
+            <mat-select formControlName="tractorId">
+              <mat-option [value]="null">Not coupled</mat-option>
+              @for (t of tractorOptions(); track t.id) {
+                <mat-option [value]="t.id">
+                  {{ t.plate }}@if (t.pulls) { <span class="muted"> · now pulls {{ t.pulls }}</span> }
+                </mat-option>
+              }
+            </mat-select>
+            <mat-hint>A tractor pulls one trailer; its previous trailer is uncoupled.</mat-hint>
+          </mat-form-field>
+        }
+      </div>
+    </section>
+
+    <section class="panel form-section" aria-labelledby="docs-title">
+      <h2 class="panel-title" id="docs-title"><mat-icon>verified_user</mat-icon>Document expiry dates</h2>
+      <div class="form-grid three">
+        <mat-form-field appearance="outline">
+          <mat-label>Registration</mat-label>
+          <input matInput type="date" formControlName="registrationExpiry" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>CMR insurance</mat-label>
+          <input matInput type="date" formControlName="cmrExpiry" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Fire extinguisher</mat-label>
+          <input matInput type="date" formControlName="extinguisherExpiry" />
+        </mat-form-field>
+      </div>
+      <p class="muted small">Leave a date empty if you don't have it yet. The vehicle will show "No date".</p>
+    </section>
+
+    @if (error(); as message) {
+      <div class="form-error" role="alert"><mat-icon>error</mat-icon>{{ message }}</div>
+    }
+
+    <div class="form-actions">
+      <a mat-button [routerLink]="isEdit() ? ['/vehicles', id()] : '/vehicles'">Cancel</a>
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="20" aria-label="Saving" />
+        } @else {
+          {{ isEdit() ? 'Save changes' : 'Add vehicle' }}
+        }
+      </button>
+    </div>
+  </form>
+}

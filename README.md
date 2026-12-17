@@ -4,6 +4,8 @@ An English-language, mobile-friendly Angular app for a trucking company's office
 
 All data in the app is made up.
 
+**Live site:** https://fleet-management-6710.cvetkovski-a13.workers.dev
+
 ## Demo login
 
 | Name              | Role       | Email                          | Password     |
@@ -16,19 +18,11 @@ All three people are made up. Roles are stored, but they don't change what a use
 
 The login screen also has a **Fill in** button.
 
-## Run locally
-
-```bash
-npm install
-npm start          # http://localhost:4200
-npm test           # unit tests (Vitest)
-npm run build      # production build in dist/
-```
-
 ## Stack
 
 Angular 22 (standalone components, signals, zoneless), Angular Material 3, TypeScript.
-Planned next: Supabase (Postgres, Auth, Realtime), Leaflet, Chart.js, Cloudflare Pages.
+Hosted on Cloudflare Workers (static assets), deployed automatically on every push to `main`.
+Planned next: Supabase (Postgres, Auth, Realtime), Leaflet, Chart.js.
 
 ## Project layout
 

@@ -1,0 +1,106 @@
+<a class="back-link" [routerLink]="isEdit() ? ['/drivers', id()] : '/drivers'">
+  <mat-icon>arrow_back</mat-icon>{{ isEdit() ? 'Back to driver' : 'Drivers' }}
+</a>
+
+@if (isEdit() && store.loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading driver…" /></section>
+} @else if (isEdit() && !existing()) {
+  <section class="panel">
+    <app-page-state icon="person_off" title="Driver not found" message="It may have been removed, or the link is wrong.">
+      <a mat-stroked-button routerLink="/drivers">Back to drivers</a>
+    </app-page-state>
+  </section>
+} @else {
+  <header class="page-header">
+    <div>
+      <h1>{{ isEdit() ? 'Edit driver' : 'Add driver' }}</h1>
+      <p>Fields marked * are required.</p>
+    </div>
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="narrow-form">
+    <section class="panel form-section" aria-labelledby="driver-title">
+      <h2 class="panel-title" id="driver-title"><mat-icon>badge</mat-icon>Driver</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>First name</mat-label>
+          <input matInput formControlName="firstName" required autocomplete="off" />
+          @if (form.controls.firstName.hasError('required')) {
+            <mat-error>Enter the first name.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Last name</mat-label>
+          <input matInput formControlName="lastName" required autocomplete="off" />
+          @if (form.controls.lastName.hasError('required')) {
+            <mat-error>Enter the last name.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div formArrayName="phones">
+        @for (control of phones.controls; track control; let i = $index) {
+          <div class="phone-row">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ i === 0 ? 'Main phone' : 'Phone ' + (i + 1) }}</mat-label>
+              <mat-icon matPrefix>call</mat-icon>
+              <input matInput type="tel" [formControlName]="i" />
+              @if (control.hasError('phone')) {
+                <mat-error>Use digits, spaces and an optional +.</mat-error>
+              }
+            </mat-form-field>
+            @if (phones.length > 1) {
+              <button mat-icon-button type="button" (click)="removePhone(i)" [attr.aria-label]="'Remove phone ' + (i + 1)">
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </div>
+        }
+      </div>
+      @if (phones.length < maxPhones) {
+        <button mat-button type="button" (click)="addPhone()">
+          <mat-icon>add</mat-icon>
+          Add another phone
+        </button>
+      }
+    </section>
+
+    <section class="panel form-section" aria-labelledby="assignment-title">
+      <h2 class="panel-title" id="assignment-title"><mat-icon>local_shipping</mat-icon>Assignment</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Tractor</mat-label>
+          <mat-select formControlName="tractorId">
+            <mat-option [value]="null">No tractor</mat-option>
+            @for (t of tractorOptions(); track t.id) {
+              <mat-option [value]="t.id">
+                {{ t.plate }}@if (t.drivers) { <span class="muted"> · {{ t.drivers }}</span> }
+              </mat-option>
+            }
+          </mat-select>
+          <mat-hint>The trailer comes with the tractor.</mat-hint>
+        </mat-form-field>
+
+        <div class="toggle-cell">
+          <mat-slide-toggle formControlName="active">Active driver</mat-slide-toggle>
+          <div class="muted small">Inactive drivers lose their tractor and drop out of pickers.</div>
+        </div>
+      </div>
+    </section>
+
+    @if (error(); as message) {
+      <div class="form-error" role="alert"><mat-icon>error</mat-icon>{{ message }}</div>
+    }
+
+    <div class="form-actions">
+      <a mat-button [routerLink]="isEdit() ? ['/drivers', id()] : '/drivers'">Cancel</a>
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="20" aria-label="Saving" />
+        } @else {
+          {{ isEdit() ? 'Save changes' : 'Add driver' }}
+        }
+      </button>
+    </div>
+  </form>
+}

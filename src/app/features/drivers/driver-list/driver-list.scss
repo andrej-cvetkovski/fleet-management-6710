@@ -1,0 +1,38 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  .search {
+    flex: 1 1 280px;
+  }
+
+  mat-form-field:not(.search) {
+    flex: 0 1 180px;
+  }
+}
+
+.count {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+tr.inactive td {
+  opacity: 0.6;
+}
+
+@media (max-width: 1099.98px) {
+  .hide-md {
+    display: none;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .hide-sm {
+    display: none;
+  }
+}

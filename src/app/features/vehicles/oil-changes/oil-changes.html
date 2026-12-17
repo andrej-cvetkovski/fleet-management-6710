@@ -1,0 +1,130 @@
+<header class="page-header">
+  <div>
+    <h1>Oil changes</h1>
+    <p>Our own tractor units. Oil is changed every {{ interval | number }} km. Subcontractor vehicles are not tracked.</p>
+  </div>
+</header>
+
+@if (loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading oil changes…" /></section>
+} @else if (failed()) {
+  <section class="panel">
+    <app-page-state kind="error" icon="error" title="Oil changes could not be loaded">
+      <button mat-stroked-button (click)="vehicles.load(true); repairs.load(true)">Try again</button>
+    </app-page-state>
+  </section>
+} @else if (rows().length === 0) {
+  <section class="panel">
+    <app-page-state icon="oil_barrel" title="No own tractors yet" message="Add a tractor unit to track its oil changes.">
+      <a mat-flat-button routerLink="/vehicles/new">Add vehicle</a>
+    </app-page-state>
+  </section>
+} @else {
+  <div class="summary" aria-label="Summary">
+    <span class="stat overdue"><mat-icon>{{ icons.overdue }}</mat-icon><strong>{{ counts().overdue }}</strong> overdue</span>
+    <span class="stat due"><mat-icon>{{ icons.due }}</mat-icon><strong>{{ counts().due }}</strong> due within {{ dueSoon | number }} km</span>
+    <span class="stat ok"><mat-icon>{{ icons.ok }}</mat-icon><strong>{{ counts().ok }}</strong> OK</span>
+    @if (counts().unknown) {
+      <span class="stat unknown"><mat-icon>{{ icons.unknown }}</mat-icon><strong>{{ counts().unknown }}</strong> with no oil change logged</span>
+    }
+  </div>
+
+  <section class="panel" aria-labelledby="chart-title">
+    <h2 class="panel-title" id="chart-title"><mat-icon>oil_barrel</mat-icon>Km driven since the last oil change</h2>
+
+    <div class="legend" aria-hidden="true">
+      <span><i class="swatch ok"></i>OK</span>
+      <span><i class="swatch due"></i>Due soon</span>
+      <span><i class="swatch overdue"></i>Overdue</span>
+      <span><i class="limit-swatch"></i>{{ interval | number }} km limit</span>
+    </div>
+
+    <div class="plot" role="list">
+      <!-- Gridlines and the limit line sit behind every row, in the bar column. -->
+      <div class="overlay" aria-hidden="true">
+        @for (t of ticks(); track t) {
+          <span class="grid" [style.left]="pct(t)"></span>
+        }
+        <span class="limit" [style.left]="pct(interval)"><span class="limit-label">{{ interval | number }} km</span></span>
+      </div>
+
+      @for (r of rows(); track r.vehicle.id) {
+        <div class="row" role="listitem">
+          <a class="plate" [routerLink]="['/vehicles', r.vehicle.id]">{{ r.vehicle.plate }}</a>
+          <div class="track">
+            @if (r.kmSince !== null) {
+              <span class="bar" [class]="r.status" [style.width]="pct(r.kmSince)"></span>
+            } @else {
+              <span class="no-data">{{ statusText(r) }}</span>
+            }
+          </div>
+          <div class="value">
+            <mat-icon class="status-icon" [class]="r.status">{{ icons[r.status] }}</mat-icon>
+            <span>{{ r.kmSince !== null ? statusText(r) : statusLabels[r.status] }}</span>
+          </div>
+
+          <div class="tip" role="tooltip">
+            <strong>{{ r.vehicle.plate }}</strong> · {{ vehicleTitle(r.vehicle) }}
+            @if (r.last) {
+              <div>Last oil change: {{ r.last.date | date: 'd MMM y' }} at {{ r.last.odometerKm | number }} km</div>
+              <div>Odometer now: {{ r.currentKm | number }} km</div>
+              <div>Driven since: {{ r.kmSince | number }} km</div>
+              <div>Next due at: {{ r.nextDueKm | number }} km</div>
+            }
+            <div><strong>{{ statusText(r) }}</strong></div>
+          </div>
+        </div>
+      }
+
+      <div class="axis" aria-hidden="true">
+        @for (t of ticks(); track t) {
+          <span [style.left]="pct(t)">{{ t / 1000 }}k</span>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="table-title">
+    <h2 class="panel-title" id="table-title"><mat-icon>table_rows</mat-icon>Details</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Tractor</th>
+            <th scope="col">Last oil change</th>
+            <th scope="col" class="num">At</th>
+            <th scope="col" class="num">Odometer now</th>
+            <th scope="col" class="num">Next due at</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.vehicle.id) {
+            <tr>
+              <td>
+                <a class="row-link mono" [routerLink]="['/vehicles', r.vehicle.id]">{{ r.vehicle.plate }}</a>
+                <div class="muted small">{{ vehicleTitle(r.vehicle) }}</div>
+              </td>
+              <td>{{ r.last ? (r.last.date | date: 'd MMM y') : '—' }}</td>
+              <td class="num">{{ r.last ? (r.last.odometerKm | number) + ' km' : '—' }}</td>
+              <td class="num">{{ r.currentKm !== null ? (r.currentKm | number) + ' km' : '—' }}</td>
+              <td class="num">{{ r.nextDueKm !== null ? (r.nextDueKm | number) + ' km' : '—' }}</td>
+              <td>
+                <span class="pill" [class]="pillClass[r.status]">
+                  <mat-icon>{{ icons[r.status] }}</mat-icon>{{ statusText(r) }}
+                </span>
+              </td>
+              <td class="actions">
+                <button mat-stroked-button (click)="logOilChange(r)" [attr.aria-label]="'Log oil change for ' + r.vehicle.plate">
+                  <mat-icon>add</mat-icon>
+                  Log oil change
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

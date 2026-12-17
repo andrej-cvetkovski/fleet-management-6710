@@ -1,0 +1,14 @@
+form {
+  max-width: 880px;
+}
+
+.contact {
+  margin: 0 0 16px;
+  padding: 16px 16px 4px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+
+  .remove {
+    margin-bottom: 8px;
+  }
+}

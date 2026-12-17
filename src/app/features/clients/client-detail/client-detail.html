@@ -1,0 +1,130 @@
+<a class="back-link" routerLink="/clients"><mat-icon>arrow_back</mat-icon>Clients</a>
+
+@if (store.loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading client…" /></section>
+} @else if (store.status() === 'error') {
+  <section class="panel">
+    <app-page-state kind="error" icon="error" title="Client could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  </section>
+} @else if (!client()) {
+  <section class="panel">
+    <app-page-state icon="domain_disabled" title="Client not found" message="It may have been removed, or the link is wrong.">
+      <a mat-stroked-button routerLink="/clients">Back to clients</a>
+    </app-page-state>
+  </section>
+} @else {
+  @let c = client()!;
+
+  <header class="page-header">
+    <div>
+      <h1>{{ c.name }}</h1>
+      <p>{{ city()?.name }}, {{ country() }}@if (c.vatNumber) { · VAT {{ c.vatNumber }} }</p>
+    </div>
+    <a mat-flat-button [routerLink]="['/clients', c.id, 'edit']">
+      <mat-icon>edit</mat-icon>
+      Edit
+    </a>
+  </header>
+
+  <div class="detail-grid">
+    <section class="panel" aria-labelledby="address-title">
+      <h2 class="panel-title" id="address-title"><mat-icon>location_on</mat-icon>Address</h2>
+      <address>
+        {{ c.street1 }}<br />
+        @if (c.street2) {
+          {{ c.street2 }}<br />
+        }
+        {{ c.postalCode }} {{ city()?.name }}<br />
+        {{ country() }}
+      </address>
+    </section>
+
+    <section class="panel" aria-labelledby="company-title">
+      <h2 class="panel-title" id="company-title"><mat-icon>account_balance</mat-icon>Company and payment</h2>
+      <dl class="facts">
+        <dt>VAT number</dt>
+        <dd>{{ c.vatNumber || '—' }}</dd>
+        <dt>Timocom ID</dt>
+        <dd>{{ c.timocomId || '—' }}</dd>
+        <dt>IBAN</dt>
+        <dd>
+          @if (c.iban) {
+            <span class="mono">{{ iban() }}</span>
+            <button mat-icon-button (click)="copy('IBAN', c.iban)" aria-label="Copy IBAN" matTooltip="Copy IBAN">
+              <mat-icon>content_copy</mat-icon>
+            </button>
+          } @else {
+            —
+          }
+        </dd>
+        <dt>SWIFT / BIC</dt>
+        <dd class="mono">{{ c.swift || '—' }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel wide" aria-labelledby="contacts-title">
+      <h2 class="panel-title" id="contacts-title"><mat-icon>contacts</mat-icon>Contacts</h2>
+      @if (c.contacts.length) {
+        <ul class="contacts">
+          @for (contact of c.contacts; track $index) {
+            <li>
+              <span class="avatar" aria-hidden="true">{{ contact.name.charAt(0) }}</span>
+              <div>
+                <strong>{{ contact.name }}</strong>
+                @if (contact.role) {
+                  <span class="muted"> · {{ contact.role }}</span>
+                }
+                <div class="links">
+                  @if (contact.phone) {
+                    <a [href]="'tel:' + contact.phone"><mat-icon>call</mat-icon>{{ contact.phone }}</a>
+                  }
+                  @if (contact.email) {
+                    <a [href]="'mailto:' + contact.email"><mat-icon>mail</mat-icon>{{ contact.email }}</a>
+                  }
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-page-state icon="person_off" title="No contacts yet" message="Add a contact so dispatch knows who to call.">
+          <a mat-stroked-button [routerLink]="['/clients', c.id, 'edit']">Add contact</a>
+        </app-page-state>
+      }
+    </section>
+
+    <section class="panel wide" aria-labelledby="loads-title">
+      <h2 class="panel-title" id="loads-title"><mat-icon>local_shipping</mat-icon>Loads</h2>
+      @if (loads().length) {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Load</th>
+                <th scope="col">Route</th>
+                <th scope="col">Truck</th>
+                <th scope="col">Status</th>
+                <th scope="col">ETA</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (load of loads(); track load.reference) {
+                <tr>
+                  <td><strong>{{ load.reference }}</strong></td>
+                  <td>{{ load.from }} → {{ load.to }}</td>
+                  <td>{{ load.truck }}</td>
+                  <td><span class="pill" [class]="load.status">{{ statusLabels[load.status] }}</span></td>
+                  <td><span class="pill" [class]="load.eta">{{ etaLabels[load.eta] }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-page-state icon="local_shipping" title="No loads for this client yet" />
+      }
+    </section>
+  </div>
+}

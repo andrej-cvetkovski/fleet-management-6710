@@ -1,0 +1,141 @@
+import { TestBed } from '@angular/core/testing';
+import { VehicleInput, Vehicle, normalizePlate, worstDocument } from './vehicle.model';
+import { RepairsStore, VehiclesStore } from './vehicles.store';
+import { seedVehicles } from './vehicles.seed';
+
+const blankTrailer: VehicleInput = {
+  type: 'trailer',
+  ownership: 'own',
+  subcontractor: 'should be dropped',
+  plate: ' sk  9999 zz ',
+  vin: 'wsm00000009999999',
+  year: 2022,
+  make: 'Krone',
+  model: 'Profi Liner',
+  color: '',
+  odometerKm: 12_000,
+  trailerKind: 'mega',
+  tractorId: 'v-t01',
+  registrationExpiry: '',
+  cmrExpiry: null,
+  extinguisherExpiry: '2030-01-01',
+};
+
+describe('VehiclesStore', () => {
+  let store: VehiclesStore;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    store = TestBed.inject(VehiclesStore);
+    await store.load();
+  });
+
+  it('seed data is consistent: unique plates and VINs, trailers coupled to real tractors, one trailer per tractor', () => {
+    const vehicles = seedVehicles();
+    expect(new Set(vehicles.map((v) => v.plate)).size).toBe(vehicles.length);
+    expect(new Set(vehicles.map((v) => v.vin)).size).toBe(vehicles.length);
+    const coupled = vehicles.filter((v) => v.tractorId);
+    for (const t of coupled) {
+      expect(vehicles.find((v) => v.id === t.tractorId)?.type, t.plate).toBe('tractor');
+    }
+    expect(new Set(coupled.map((v) => v.tractorId)).size).toBe(coupled.length);
+  });
+
+  it('lists tractors before trailers', () => {
+    const types = store.vehicles().map((v) => v.type);
+    expect(types.indexOf('trailer')).toBeGreaterThan(types.lastIndexOf('tractor'));
+  });
+
+  it('normalizes a new trailer and drops tractor-only fields', async () => {
+    const v = await store.create(blankTrailer);
+    expect(v.plate).toBe('SK 9999 ZZ');
+    expect(v.vin).toBe('WSM00000009999999');
+    expect(v.odometerKm).toBeNull();
+    expect(v.subcontractor).toBe('');
+    expect(v.registrationExpiry).toBeNull();
+  });
+
+  it('uncouples the previous trailer when another trailer is coupled to the same tractor', async () => {
+    expect(store.trailerOf('v-t01')?.id).toBe('v-r01');
+    const v = await store.create(blankTrailer);
+    expect(store.trailerOf('v-t01')?.id).toBe(v.id);
+    expect(store.byId('v-r01')?.tractorId).toBeNull();
+  });
+
+  it('refuses a plate that is already registered, however it is typed', async () => {
+    await expect(store.create({ ...blankTrailer, plate: 'sk4821ab', vin: '' })).rejects.toThrow(
+      'already registered',
+    );
+  });
+
+  it('normalizes plates', () => {
+    expect(normalizePlate('  sk   4821 ab ')).toBe('SK 4821 AB');
+    expect(normalizePlate('sk4821ab')).toBe('SK 4821 AB');
+    expect(normalizePlate('cb 4417kh')).toBe('CB 4417 KH');
+  });
+
+  it('picks the most urgent document', () => {
+    const now = new Date(2026, 11, 17);
+    const v = { registrationExpiry: '2027-06-01', cmrExpiry: '2026-12-20', extinguisherExpiry: '2026-12-10' } as Vehicle;
+    expect(worstDocument(v, now).kind).toBe('extinguisher');
+    expect(worstDocument({ ...v, extinguisherExpiry: null }, now).kind).toBe('cmr');
+    expect(worstDocument({ ...v, extinguisherExpiry: null, cmrExpiry: '2027-03-01' }, now).status).toBe('missing');
+  });
+});
+
+describe('RepairsStore', () => {
+  let store: RepairsStore;
+  let vehicles: VehiclesStore;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    store = TestBed.inject(RepairsStore);
+    vehicles = TestBed.inject(VehiclesStore);
+    await Promise.all([store.load(), vehicles.load()]);
+  });
+
+  it('lists a vehicle’s repairs newest first', () => {
+    const dates = store.forVehicle('v-r01').map((r) => r.date);
+    expect(dates.length).toBeGreaterThan(1);
+    expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  it('seed data has no repairs on subcontractor vehicles', () => {
+    for (const r of store.items()) {
+      expect(vehicles.byId(r.vehicleId)?.ownership, r.id).toBe('own');
+    }
+  });
+
+  it('adds, edits and deletes a repair', async () => {
+    const before = store.forVehicle('v-t03').length;
+    const r = await store.create({ vehicleId: 'v-t03', kind: 'repair', date: '2026-12-01', description: '  New wipers ', odometerKm: null, workshop: ' Shop ' });
+    expect(r.description).toBe('New wipers');
+    expect(store.forVehicle('v-t03').length).toBe(before + 1);
+
+    await store.update(r.id, { ...r, description: 'New wipers and washer pump' });
+    expect(store.byId(r.id)?.description).toBe('New wipers and washer pump');
+
+    await store.remove(r.id);
+    expect(store.forVehicle('v-t03').length).toBe(before);
+  });
+
+  it('refuses repairs on subcontractor vehicles', async () => {
+    await expect(
+      store.create({ vehicleId: 'v-t12', kind: 'oil', date: '2026-12-01', description: 'Oil change', odometerKm: 420_000, workshop: '' }),
+    ).rejects.toThrow('subcontractor');
+  });
+
+  it('refuses an oil change without an odometer reading', async () => {
+    await expect(
+      store.create({ vehicleId: 'v-t03', kind: 'oil', date: '2026-12-01', description: 'Oil change', odometerKm: null, workshop: '' }),
+    ).rejects.toThrow('odometer');
+  });
+
+  it('moves the tractor odometer up to a newer reading, never down', async () => {
+    const start = vehicles.byId('v-t03')!.odometerKm!;
+    await store.create({ vehicleId: 'v-t03', kind: 'oil', date: '2026-12-15', description: 'Oil change', odometerKm: start + 1_000, workshop: '' });
+    expect(vehicles.byId('v-t03')!.odometerKm).toBe(start + 1_000);
+    await store.create({ vehicleId: 'v-t03', kind: 'repair', date: '2024-01-01', description: 'Old entry', odometerKm: 10_000, workshop: '' });
+    expect(vehicles.byId('v-t03')!.odometerKm).toBe(start + 1_000);
+  });
+});

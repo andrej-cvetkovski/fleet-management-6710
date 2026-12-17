@@ -1,0 +1,107 @@
+<a class="back-link" routerLink="/drivers"><mat-icon>arrow_back</mat-icon>Drivers</a>
+
+@if (store.loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading driver…" /></section>
+} @else if (store.status() === 'error') {
+  <section class="panel">
+    <app-page-state kind="error" icon="error" title="Driver could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  </section>
+} @else if (!driver()) {
+  <section class="panel">
+    <app-page-state icon="person_off" title="Driver not found" message="It may have been removed, or the link is wrong.">
+      <a mat-stroked-button routerLink="/drivers">Back to drivers</a>
+    </app-page-state>
+  </section>
+} @else {
+  @let d = driver()!;
+
+  <header class="page-header">
+    <div>
+      <h1>{{ name() }}</h1>
+      <p>
+        @if (d.active) {
+          {{ tractor() ? 'Drives ' + tractor()!.plate : 'No tractor assigned' }}
+        } @else {
+          Inactive driver
+        }
+      </p>
+    </div>
+    <a mat-flat-button [routerLink]="['/drivers', d.id, 'edit']">
+      <mat-icon>edit</mat-icon>
+      Edit
+    </a>
+  </header>
+
+  <div class="detail-grid">
+    <section class="panel" aria-labelledby="contact-title">
+      <h2 class="panel-title" id="contact-title"><mat-icon>call</mat-icon>Phone numbers</h2>
+      @if (d.phones.length) {
+        <ul class="phones">
+          @for (phone of d.phones; track $index; let first = $first) {
+            <li>
+              <a [href]="'tel:' + phone">{{ phone }}</a>
+              @if (first && d.phones.length > 1) {
+                <span class="muted small">main</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">No phone number yet.</p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="vehicle-title">
+      <h2 class="panel-title" id="vehicle-title"><mat-icon>local_shipping</mat-icon>Vehicle</h2>
+      <dl class="facts">
+        <dt>Tractor</dt>
+        <dd>
+          @if (tractor(); as t) {
+            <a class="mono" [routerLink]="['/vehicles', t.id]">{{ t.plate }}</a>
+            <span class="muted"> · {{ t.make }} {{ t.model }}</span>
+          } @else {
+            <span class="muted">None</span>
+          }
+        </dd>
+        <dt>Trailer</dt>
+        <dd>
+          @if (trailer(); as t) {
+            <a class="mono" [routerLink]="['/vehicles', t.id]">{{ t.plate }}</a>
+          } @else {
+            <span class="muted">None</span>
+          }
+        </dd>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="load-title">
+      <h2 class="panel-title" id="load-title"><mat-icon>route</mat-icon>Current load</h2>
+      @if (load(); as l) {
+        <dl class="facts">
+          <dt>Load</dt>
+          <dd><strong>{{ l.reference }}</strong> · {{ l.client }}</dd>
+          <dt>Route</dt>
+          <dd>{{ l.from }} → {{ l.to }}</dd>
+          <dt>Status</dt>
+          <dd>
+            <span class="pill" [class]="l.status">{{ statusLabels[l.status] }}</span>
+            <span class="pill" [class]="l.eta">{{ etaLabels[l.eta] }}</span>
+          </dd>
+        </dl>
+      } @else {
+        <app-page-state icon="local_shipping" title="No active load" />
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="time-title">
+      <h2 class="panel-title" id="time-title"><mat-icon>timer</mat-icon>Driving time</h2>
+      <app-page-state
+        icon="timer"
+        title="Not tracked yet"
+        message="Remaining driving time and the next required break will show here once road events are logged."
+      />
+    </section>
+  </div>
+}
