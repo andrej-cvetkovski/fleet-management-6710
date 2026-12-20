@@ -3,17 +3,17 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 
 /** Lets signed-in staff through; everyone else goes to /login and comes back afterwards. */
-export const authGuard: CanActivateFn = (_route, state) => {
-  if (inject(AuthService).isAuthenticated()) {
-    return true;
-  }
-  return inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+export const authGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.ready;
+  return auth.isAuthenticated() ? true : router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };
 
 /** Keeps signed-in staff away from the login page. */
-export const guestGuard: CanActivateFn = () => {
-  if (!inject(AuthService).isAuthenticated()) {
-    return true;
-  }
-  return inject(Router).createUrlTree(['/dashboard']);
+export const guestGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.ready;
+  return auth.isAuthenticated() ? router.createUrlTree(['/dashboard']) : true;
 };

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MemoryBackend, TABLE_BACKEND, provideMemoryBackend } from '../../shared/data-table';
 import { VehicleInput, Vehicle, normalizePlate, worstDocument } from './vehicle.model';
 import { RepairsStore, VehiclesStore } from './vehicles.store';
 import { seedVehicles } from './vehicles.seed';
@@ -21,11 +22,28 @@ const blankTrailer: VehicleInput = {
   extinguisherExpiry: '2030-01-01',
 };
 
+/** Like the database's unique index: a tractor pulls at most one trailer, checked on every write. */
+class OneTrailerPerTractor extends MemoryBackend {
+  override async insert<T extends { id: string }>(table: string, row: T): Promise<T> {
+    this.check(table, row);
+    return super.insert(table, row);
+  }
+  override async update<T extends { id: string }>(table: string, row: T): Promise<T> {
+    this.check(table, row);
+    return super.update(table, row);
+  }
+  private check(table: string, row: { id: string }): void {
+    const tractorId = (row as Partial<Vehicle>).tractorId;
+    const clash = tractorId && (this.rows(table) as Vehicle[]).some((v) => v.id !== row.id && v.tractorId === tractorId);
+    if (clash) throw new Error('duplicate key value violates unique constraint "vehicles_one_trailer_per_tractor"');
+  }
+}
+
 describe('VehiclesStore', () => {
   let store: VehiclesStore;
 
   beforeEach(async () => {
-    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideMemoryBackend()] });
     store = TestBed.inject(VehiclesStore);
     await store.load();
   });
@@ -62,6 +80,20 @@ describe('VehiclesStore', () => {
     expect(store.byId('v-r01')?.tractorId).toBeNull();
   });
 
+  it('frees the tractor before saving the new coupling, as the database requires', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: TABLE_BACKEND, useValue: new OneTrailerPerTractor() }] });
+    const strict = TestBed.inject(VehiclesStore);
+    await strict.load();
+    const created = await strict.create(blankTrailer);
+    expect(strict.trailerOf('v-t01')?.id).toBe(created.id);
+    // Moving the original trailer back must work the same way when editing.
+    const r01 = strict.byId('v-r01')!;
+    await strict.update(r01.id, { ...r01, tractorId: 'v-t01' });
+    expect(strict.trailerOf('v-t01')?.id).toBe('v-r01');
+    expect(strict.byId(created.id)?.tractorId).toBeNull();
+  });
+
   it('refuses a plate that is already registered, however it is typed', async () => {
     await expect(store.create({ ...blankTrailer, plate: 'sk4821ab', vin: '' })).rejects.toThrow(
       'already registered',
@@ -88,7 +120,7 @@ describe('RepairsStore', () => {
   let vehicles: VehiclesStore;
 
   beforeEach(async () => {
-    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideMemoryBackend()] });
     store = TestBed.inject(RepairsStore);
     vehicles = TestBed.inject(VehiclesStore);
     await Promise.all([store.load(), vehicles.load()]);

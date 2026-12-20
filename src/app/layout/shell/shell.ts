@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, inject, viewChild } from '@angular/core';
+import { Component, effect, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -63,8 +63,17 @@ export class Shell {
     }
   }
 
-  protected signOut(): void {
-    this.auth.signOut();
-    this.router.navigateByUrl('/login');
+  constructor() {
+    // Signed out elsewhere (another tab, expired session): leave the protected pages.
+    effect(() => {
+      if (!this.auth.isAuthenticated()) {
+        this.router.navigateByUrl('/login');
+      }
+    });
+  }
+
+  protected async signOut(): Promise<void> {
+    await this.auth.signOut();
+    await this.router.navigateByUrl('/login');
   }
 }

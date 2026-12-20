@@ -47,3 +47,16 @@
 - **Subcontractor vehicles:** no repairs, services or oil changes. The vehicle page shows a note instead of the repair log, the print page refuses, and the store rejects them.
 - Tests: 50 pass.
 - **Removed the truck phone** from vehicles: trucks don't have their own number. Phone numbers live on drivers only.
+
+## 2026-12-20: Supabase
+
+- **Database:** clients, vehicles, drivers and repairs now live in Supabase (Postgres) instead of each browser's `localStorage`, so a change made on a phone shows up on the PC.
+- **Schema** (`supabase/migrations/0001_schema.sql`): the business rules are also enforced by the database. Unique plates, VINs, client names and VAT numbers; one trailer per tractor (unique index); oil changes must have an odometer reading; at most three phones per driver; valid types and kinds.
+- **Security:** row-level security on every table. Only signed-in users with a row in `staff` (name and role) can read or write, through one `is_staff()` check. Anonymous access is revoked, and public sign-up is turned off.
+- **Login:** real Supabase Auth replaces the mock. A login without a staff profile is turned away. The session survives a refresh. Signing out in another tab signs this one out too.
+- **Seed data:** `npm run seed:sql` generates `supabase/seed.sql` from the same TypeScript seed files the tests use, so the two can't drift apart. Document expiry dates are written relative to the day the SQL runs.
+- **Store base:** `shared/data-table.ts` replaces `local-table.ts`. It maps camelCase fields to snake_case columns and turns database errors (duplicate, missing link, no permission) into readable messages. Coupling a trailer now frees the tractor *before* saving, because the database checks the one-trailer rule on every write.
+- **Tests run offline:** stores use an in-memory backend in tests, and the auth tests use a fake Supabase client. One test uses a backend that enforces the one-trailer rule like the database does.
+- **Bundle:** the Supabase library loads as its own chunk, so the startup bundle stays at about 339 kB.
+- Old `fm.*` data left in browsers by the previous version is cleaned up on start.
+- Tests: 59 pass.

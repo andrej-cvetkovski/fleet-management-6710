@@ -1,12 +1,12 @@
 import { Injectable, computed } from '@angular/core';
-import { LocalTable, newId } from '../../shared/local-table';
+import { DataTable, newId } from '../../shared/data-table';
 import { compact } from '../../shared/validators';
 import { Client, ClientInput } from './client.model';
 import { SEED_CLIENTS } from './clients.seed';
 
 @Injectable({ providedIn: 'root' })
-export class ClientsStore extends LocalTable<Client> {
-  protected readonly storageKey = 'fm.clients.v1';
+export class ClientsStore extends DataTable<Client> {
+  protected readonly table = 'clients';
   protected readonly label = 'client list';
   protected seed(): Client[] {
     return structuredClone([...SEED_CLIENTS]);

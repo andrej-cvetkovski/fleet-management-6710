@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "seed:sql": "tsx scripts/generate-seed-sql.ts"
   },
   "private": true,
   "packageManager": "npm@11.20.0",
@@ -19,6 +20,7 @@
     "@angular/material": "^22.3.3",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@supabase/supabase-js": "^2.120.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -28,6 +30,7 @@
     "@angular/compiler-cli": "^22.3.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
   }

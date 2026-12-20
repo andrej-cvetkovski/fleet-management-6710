@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideMemoryBackend } from '../../shared/data-table';
 import { DriverInput, DriversStore } from './drivers.store';
 
 const input: DriverInput = {
@@ -13,7 +14,7 @@ describe('DriversStore', () => {
   let store: DriversStore;
 
   beforeEach(async () => {
-    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideMemoryBackend()] });
     store = TestBed.inject(DriversStore);
     await store.load();
   });

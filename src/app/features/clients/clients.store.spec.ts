@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideMemoryBackend } from '../../shared/data-table';
 import { ClientInput } from './client.model';
 import { SEED_CLIENTS } from './clients.seed';
 import { ClientsStore } from './clients.store';
@@ -22,7 +23,7 @@ describe('ClientsStore', () => {
   let store: ClientsStore;
 
   beforeEach(async () => {
-    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideMemoryBackend()] });
     store = TestBed.inject(ClientsStore);
     await store.load();
   });
