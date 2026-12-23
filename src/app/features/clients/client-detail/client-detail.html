@@ -106,17 +106,17 @@
                 <th scope="col">Route</th>
                 <th scope="col">Truck</th>
                 <th scope="col">Status</th>
-                <th scope="col">ETA</th>
+                <th scope="col" class="hide-sm">Last update / planned</th>
               </tr>
             </thead>
             <tbody>
-              @for (load of loads(); track load.reference) {
+              @for (row of loads(); track row.load.id) {
                 <tr>
-                  <td><strong>{{ load.reference }}</strong></td>
-                  <td>{{ load.from }} → {{ load.to }}</td>
-                  <td>{{ load.truck }}</td>
-                  <td><span class="pill" [class]="load.status">{{ statusLabels[load.status] }}</span></td>
-                  <td><span class="pill" [class]="load.eta">{{ etaLabels[load.eta] }}</span></td>
+                  <td><a class="row-link" [routerLink]="['/loads', row.load.id]">{{ row.load.reference }}</a></td>
+                  <td>{{ row.route }}</td>
+                  <td>{{ row.truck }}</td>
+                  <td><span class="pill" [class]="row.load.phase">{{ phaseLabels[row.load.phase] }}</span></td>
+                  <td class="hide-sm muted">{{ row.when }}</td>
                 </tr>
               }
             </tbody>

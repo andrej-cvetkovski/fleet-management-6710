@@ -56,6 +56,7 @@
               <th scope="col">Tractor</th>
               <th scope="col" class="hide-md">Trailer</th>
               <th scope="col" class="hide-sm">Current load</th>
+              <th scope="col" class="hide-md">Driving time</th>
             </tr>
           </thead>
           <tbody>
@@ -77,10 +78,17 @@
                 <td class="mono hide-md">{{ row.trailer?.plate ?? '—' }}</td>
                 <td class="hide-sm">
                   @if (row.load; as load) {
-                    {{ load.reference }}
-                    <div class="muted small">{{ load.from }} → {{ load.to }}</div>
+                    <a class="row-link" [routerLink]="['/loads', load.id]" (click)="$event.stopPropagation()">{{ load.reference }}</a>
+                    <div class="muted small">{{ row.route }}{{ load.phase === 'planned' ? ' · planned' : '' }}</div>
                   } @else {
                     <span class="muted">No active load</span>
+                  }
+                </td>
+                <td class="hide-md">
+                  @if (row.driving; as d) {
+                    <span class="pill" [class]="d.tone">{{ d.text }}</span>
+                  } @else {
+                    <span class="muted">—</span>
                   }
                 </td>
               </tr>

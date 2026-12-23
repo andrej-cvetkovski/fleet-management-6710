@@ -1,9 +1,10 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/auth/auth.guards';
+import { authGuard, dispatcherGuard, guestGuard } from './core/auth/auth.guards';
 
 const comingSoon = () => import('./shared/coming-soon/coming-soon').then((m) => m.ComingSoon);
 const clientForm = () => import('./features/clients/client-form/client-form').then((m) => m.ClientForm);
 const vehicleForm = () => import('./features/vehicles/vehicle-form/vehicle-form').then((m) => m.VehicleForm);
+const loadForm = () => import('./features/loads/load-form/load-form').then((m) => m.LoadForm);
 const driverForm = () => import('./features/drivers/driver-form/driver-form').then((m) => m.DriverForm);
 
 export const routes: Routes = [
@@ -31,12 +32,20 @@ export const routes: Routes = [
         title: 'Dashboard · Fleet Management',
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
       },
+
+      // Loads: everyone can view; dispatchers and admins add, edit and record road updates.
       {
         path: 'loads',
         title: 'Loads · Fleet Management',
-        loadComponent: comingSoon,
-        data: { heading: 'Loads', icon: 'local_shipping', description: 'All active loads, updating live.' },
+        loadComponent: () => import('./features/loads/load-list/load-list').then((m) => m.LoadList),
       },
+      { path: 'loads/new', title: 'New load · Fleet Management', canActivate: [dispatcherGuard], loadComponent: loadForm },
+      {
+        path: 'loads/:id',
+        title: 'Load · Fleet Management',
+        loadComponent: () => import('./features/loads/load-detail/load-detail').then((m) => m.LoadDetail),
+      },
+      { path: 'loads/:id/edit', title: 'Edit load · Fleet Management', canActivate: [dispatcherGuard], loadComponent: loadForm },
 
       // Vehicles
       {

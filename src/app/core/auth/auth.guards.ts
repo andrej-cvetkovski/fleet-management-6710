@@ -17,3 +17,12 @@ export const guestGuard: CanActivateFn = async () => {
   await auth.ready;
   return auth.isAuthenticated() ? router.createUrlTree(['/dashboard']) : true;
 };
+
+/** Pages for changing loads: dispatchers and admins. Others are sent to the (read-only) loads board. */
+export const dispatcherGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.ready;
+  if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
+  return auth.canEditLoads() ? true : router.createUrlTree(['/loads']);
+};

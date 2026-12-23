@@ -1,0 +1,215 @@
+<a class="back-link" [routerLink]="isEdit() ? ['/loads', id()] : '/loads'">
+  <mat-icon>arrow_back</mat-icon>{{ isEdit() ? 'Back to load' : 'Loads' }}
+</a>
+
+@if (loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading…" /></section>
+} @else if (isEdit() && !existing()) {
+  <section class="panel">
+    <app-page-state icon="search_off" title="Load not found" message="It may have been removed, or the link is wrong.">
+      <a mat-stroked-button routerLink="/loads">Back to loads</a>
+    </app-page-state>
+  </section>
+} @else {
+  <header class="page-header">
+    <div>
+      <h1>{{ isEdit() ? 'Edit load ' + existing()!.reference : 'New load' }}</h1>
+      <p>Fields marked * are required. Client, truck, trailer and driver come from the lists already in the system.</p>
+    </div>
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="narrow-form">
+    <!-- Load -->
+    <section class="panel form-section" aria-labelledby="load-title">
+      <h2 class="panel-title" id="load-title"><mat-icon>inventory_2</mat-icon>Load</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Load number</mat-label>
+          <input matInput formControlName="reference" required placeholder="L-26-0421" autocomplete="off" />
+          @if (form.controls.reference.hasError('required')) {
+            <mat-error>Enter the load number.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Client</mat-label>
+          <mat-select formControlName="clientId" required>
+            @for (c of clients.clients(); track c.id) {
+              <mat-option [value]="c.id">{{ c.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.clientId.hasError('required')) {
+            <mat-error>Pick the client.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="span-2">
+          <mat-label>Cargo</mat-label>
+          <input matInput formControlName="cargo" placeholder="e.g. Furniture, 33 pallets" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Weight (kg)</mat-label>
+          <input matInput type="number" formControlName="weightKg" min="0" max="60000" inputmode="numeric" />
+          @if (form.controls.weightKg.invalid) {
+            <mat-error>Between 0 and 60,000 kg.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Price (EUR)</mat-label>
+          <input matInput type="number" formControlName="priceEur" min="0" step="0.01" inputmode="decimal" />
+          @if (form.controls.priceEur.invalid) {
+            <mat-error>Can't be negative.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="span-2">
+          <mat-label>Notes</mat-label>
+          <textarea matInput formControlName="notes" rows="2" placeholder="Anything the driver or office should know"></textarea>
+        </mat-form-field>
+      </div>
+    </section>
+
+    <!-- Truck and driver -->
+    <section class="panel form-section" aria-labelledby="truck-title">
+      <h2 class="panel-title" id="truck-title"><mat-icon>local_shipping</mat-icon>Truck and driver</h2>
+      <div class="form-grid three">
+        <mat-form-field appearance="outline">
+          <mat-label>Tractor</mat-label>
+          <mat-select formControlName="tractorId">
+            <mat-option value="">Not assigned yet</mat-option>
+            @for (t of tractorOptions(); track t.id) {
+              <mat-option [value]="t.id">
+                <span class="plate">{{ t.plate }}</span>
+                @if (t.detail) {
+                  <span class="muted small"> · {{ t.detail }}</span>
+                }
+              </mat-option>
+            }
+          </mat-select>
+          <mat-hint>Fills in its trailer and driver.</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Trailer</mat-label>
+          <mat-select formControlName="trailerId">
+            <mat-option value="">None</mat-option>
+            @for (t of trailerOptions(); track t.id) {
+              <mat-option [value]="t.id">
+                <span class="plate">{{ t.plate }}</span>
+                @if (t.detail) {
+                  <span class="muted small"> · {{ t.detail }}</span>
+                }
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Driver</mat-label>
+          <mat-select formControlName="driverId">
+            <mat-option value="">{{ isSubcontracted() ? "Subcontractor's driver" : 'Not assigned yet' }}</mat-option>
+            @for (d of driverOptions(); track d.id) {
+              <mat-option [value]="d.id">
+                {{ d.name }}
+                @if (d.detail) {
+                  <span class="muted small"> · {{ d.detail }}</span>
+                }
+              </mat-option>
+            }
+          </mat-select>
+          @if (isSubcontracted()) {
+            <mat-hint>Subcontracted truck: driving time isn't tracked.</mat-hint>
+          }
+        </mat-form-field>
+      </div>
+      @for (w of warnings(); track w) {
+        <p class="warning" role="status"><mat-icon>warning</mat-icon>{{ w }}</p>
+      }
+    </section>
+
+    <!-- Route -->
+    <section class="panel form-section" aria-labelledby="route-title">
+      <h2 class="panel-title" id="route-title"><mat-icon>route</mat-icon>Route</h2>
+      <p class="muted small">In driving order. Start typing a city and pick it from the list (all European cities with 5,000+ inhabitants).</p>
+
+      <ol class="stops" formArrayName="stops">
+        @for (stop of stops.controls; track stop; let i = $index; let first = $first; let last = $last) {
+          <li class="stop" [formGroupName]="i">
+            <div class="stop-head">
+              <span class="stop-number" aria-hidden="true">{{ i + 1 }}</span>
+              <mat-button-toggle-group formControlName="kind" [attr.aria-label]="'Stop ' + (i + 1) + ' type'" hideSingleSelectionIndicator>
+                <mat-button-toggle value="loading">Loading</mat-button-toggle>
+                <mat-button-toggle value="unloading">Unloading</mat-button-toggle>
+              </mat-button-toggle-group>
+              <span class="spacer"></span>
+              <button mat-icon-button type="button" (click)="moveStop(i, -1)" [disabled]="first" [attr.aria-label]="'Move stop ' + (i + 1) + ' up'">
+                <mat-icon>arrow_upward</mat-icon>
+              </button>
+              <button mat-icon-button type="button" (click)="moveStop(i, 1)" [disabled]="last" [attr.aria-label]="'Move stop ' + (i + 1) + ' down'">
+                <mat-icon>arrow_downward</mat-icon>
+              </button>
+              <button mat-icon-button type="button" (click)="removeStop(i)" [disabled]="stops.length <= 2" [attr.aria-label]="'Remove stop ' + (i + 1)">
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+            <div class="form-grid three">
+              <app-place-field [control]="stop.controls.place" label="City" [required]="true" />
+              <mat-form-field appearance="outline">
+                <mat-label>Address or company</mat-label>
+                <input matInput formControlName="address" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Planned</mat-label>
+                <input matInput type="datetime-local" formControlName="plannedAt" />
+              </mat-form-field>
+            </div>
+          </li>
+        }
+      </ol>
+      <div class="add-stops">
+        <button mat-stroked-button type="button" (click)="addStop('loading')"><mat-icon>add</mat-icon>Loading place</button>
+        <button mat-stroked-button type="button" (click)="addStop('unloading')"><mat-icon>add</mat-icon>Unloading place</button>
+      </div>
+    </section>
+
+    <!-- Status (new loads only; afterwards it changes through road updates) -->
+    @if (!isEdit()) {
+      <section class="panel form-section" aria-labelledby="status-title">
+        <h2 class="panel-title" id="status-title"><mat-icon>flag</mat-icon>Status</h2>
+        <div class="toggles">
+          <mat-button-toggle-group formControlName="start" aria-labelledby="status-title" hideSingleSelectionIndicator>
+            <mat-button-toggle value="planned">Planned</mat-button-toggle>
+            <mat-button-toggle value="departed">Already loaded and on the road</mat-button-toggle>
+          </mat-button-toggle-group>
+          @if (start() === 'departed') {
+            <mat-form-field appearance="outline">
+              <mat-label>Departed at</mat-label>
+              <input matInput type="datetime-local" formControlName="departedAt" />
+              <mat-hint>From the first loading place.</mat-hint>
+            </mat-form-field>
+          }
+        </div>
+        <p class="muted small">
+          After this, the status changes through road updates on the load page: in transit, at the border, unloaded.
+        </p>
+      </section>
+    }
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="form-actions">
+      <a mat-button [routerLink]="isEdit() ? ['/loads', id()] : '/loads'">Cancel</a>
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="20" aria-label="Saving" />
+        } @else {
+          {{ isEdit() ? 'Save changes' : 'Add load' }}
+        }
+      </button>
+    </div>
+  </form>
+}

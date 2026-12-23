@@ -10,6 +10,7 @@ import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { UpdateReminders } from '../../features/loads/update-reminders';
 
 interface NavItem {
   path: string;
@@ -46,6 +47,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 export class Shell {
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  protected readonly reminders = inject(UpdateReminders);
   protected readonly nav = NAV_ITEMS;
 
   private readonly sidenav = viewChild.required(MatSidenav);
@@ -64,6 +66,7 @@ export class Shell {
   }
 
   constructor() {
+    this.reminders.start();
     // Signed out elsewhere (another tab, expired session): leave the protected pages.
     effect(() => {
       if (!this.auth.isAuthenticated()) {

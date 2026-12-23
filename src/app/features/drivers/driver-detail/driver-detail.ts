@@ -2,14 +2,17 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { ETA_LABELS, LOAD_STATUS_LABELS, loadForTruck } from '../../../core/data/demo-data';
+import { DrivingTimePanel } from '../../loads/driving-time/driving-time-panel';
+import { PHASE_LABELS, routeText } from '../../loads/load.model';
+import { LoadsStore } from '../../loads/loads.store';
+import { ClientsStore } from '../../clients/clients.store';
 import { PageState } from '../../../shared/page-state/page-state';
 import { VehiclesStore } from '../../vehicles/vehicles.store';
 import { DriversStore, driverName } from '../drivers.store';
 
 @Component({
   selector: 'app-driver-detail',
-  imports: [RouterLink, MatButtonModule, MatIconModule, PageState],
+  imports: [RouterLink, MatButtonModule, MatIconModule, PageState, DrivingTimePanel],
   templateUrl: './driver-detail.html',
   styleUrl: './driver-detail.scss',
 })
@@ -19,8 +22,9 @@ export class DriverDetail {
 
   private readonly vehicles = inject(VehiclesStore);
   protected readonly store = inject(DriversStore);
-  protected readonly statusLabels = LOAD_STATUS_LABELS;
-  protected readonly etaLabels = ETA_LABELS;
+  private readonly loads = inject(LoadsStore);
+  private readonly clients = inject(ClientsStore);
+  protected readonly phaseLabels = PHASE_LABELS;
 
   protected readonly driver = computed(() => {
     this.store.items();
@@ -39,10 +43,21 @@ export class DriverDetail {
     const t = this.tractor();
     return t ? this.vehicles.trailerOf(t.id) : undefined;
   });
-  protected readonly load = computed(() => loadForTruck(this.tractor()?.plate));
+  protected readonly load = computed(() => {
+    this.loads.items();
+    return this.loads.currentFor('driverId', this.id());
+  });
+  protected readonly loadInfo = computed(() => {
+    const l = this.load();
+    if (!l) return null;
+    this.clients.items();
+    return { route: routeText(l), client: this.clients.byId(l.clientId)?.name ?? '' };
+  });
 
   constructor() {
     this.store.load();
     this.vehicles.load();
+    this.loads.load();
+    this.clients.load();
   }
 }

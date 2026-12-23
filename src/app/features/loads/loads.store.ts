@@ -1,0 +1,161 @@
+import { Injectable, computed, inject } from '@angular/core';
+import { DataTable, newId } from '../../shared/data-table';
+import { AetrStatus, aetrStatus, drivingIntervals } from './aetr';
+import { EVENT_LABELS, Load, LoadInput, RoadEvent, RoadEventInput, applyEvent, isActive, needsPlace } from './load.model';
+import { seedLoads, seedRoadEvents } from './loads.seed';
+
+/** An update may be entered up to 5 minutes ahead, to allow for clocks that are slightly off. */
+const FUTURE_TOLERANCE_MS = 5 * 60_000;
+
+@Injectable({ providedIn: 'root' })
+export class RoadEventsStore extends DataTable<RoadEvent> {
+  protected readonly table = 'road_events';
+  protected readonly label = 'road updates';
+  protected override readonly live = true;
+  protected seed(): RoadEvent[] {
+    return seedRoadEvents();
+  }
+
+  /** Each load's updates, oldest first. */
+  private readonly byLoad = computed(() => {
+    const map = new Map<string, RoadEvent[]>();
+    for (const e of this.items()) {
+      const list = map.get(e.loadId) ?? [];
+      list.push(e);
+      map.set(e.loadId, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.at.localeCompare(b.at));
+    return map;
+  });
+
+  forLoad(loadId: string): RoadEvent[] {
+    return this.byLoad().get(loadId) ?? [];
+  }
+
+  /** The most recent update of a load that says where the truck was. */
+  lastPlaced(loadId: string): RoadEvent | undefined {
+    return [...this.forLoad(loadId)].reverse().find((e) => e.place);
+  }
+
+  add(event: RoadEvent): Promise<RoadEvent> {
+    return this.insert(event);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class LoadsStore extends DataTable<Load> {
+  protected readonly table = 'loads';
+  protected readonly label = 'load list';
+  protected override readonly live = true;
+  readonly events = inject(RoadEventsStore);
+  protected seed(): Load[] {
+    return seedLoads();
+  }
+
+  /** On the road first (oldest update first, so the ones needing a call are on top), then planned, then finished. */
+  readonly loads = computed(() => {
+    const rank = (l: Load) => (isActive(l.phase) ? 0 : l.phase === 'planned' ? 1 : 2);
+    const plannedAt = (l: Load) => l.stops[0]?.plannedAt ?? '';
+    return [...this.items()].sort((a, b) => {
+      const r = rank(a) - rank(b);
+      if (r) return r;
+      if (rank(a) === 0) return (a.lastEventAt ?? '').localeCompare(b.lastEventAt ?? '');
+      if (rank(a) === 1) return plannedAt(a).localeCompare(plannedAt(b));
+      return (b.lastEventAt ?? plannedAt(b)).localeCompare(a.lastEventAt ?? plannedAt(a));
+    });
+  });
+
+  readonly active = computed(() => this.loads().filter((l) => isActive(l.phase)));
+
+  /** Loads and their updates. */
+  override async load(force = false): Promise<void> {
+    await Promise.all([super.load(force), this.events.load(force)]);
+  }
+
+  forClient(clientId: string): Load[] {
+    return this.loads().filter((l) => l.clientId === clientId);
+  }
+
+  /** The planned or active load that uses this driver / tractor / trailer, if any. */
+  currentFor(field: 'driverId' | 'tractorId' | 'trailerId', id: string | null | undefined, exceptLoadId?: string): Load | undefined {
+    if (!id) return undefined;
+    const open = this.loads().filter((l) => l[field] === id && l.id !== exceptLoadId && (isActive(l.phase) || l.phase === 'planned'));
+    return open.find((l) => isActive(l.phase)) ?? open[0];
+  }
+
+  findDuplicate(reference: string, exceptId?: string): string | null {
+    const ref = reference.trim().toUpperCase();
+    const other = this.items().find((l) => l.id !== exceptId && l.reference.toUpperCase() === ref);
+    return other ? `Load ${other.reference} already exists.` : null;
+  }
+
+  async create(input: LoadInput): Promise<Load> {
+    this.check(input);
+    return this.insert({ ...normalize(input), id: newId(), phase: 'planned', lastEventAt: null, createdAt: new Date().toISOString() });
+  }
+
+  async update(id: string, input: LoadInput): Promise<Load> {
+    const existing = this.byId(id);
+    if (!existing) throw new Error('This load no longer exists.');
+    this.check(input, id);
+    return this.replace({ ...existing, ...normalize(input) });
+  }
+
+  /**
+   * Records what happened on the road and moves the load to its next phase.
+   * The database checks the same rules (supabase/migrations/0002_loads.sql).
+   */
+  async recordEvent(loadId: string, input: RoadEventInput, now = Date.now()): Promise<RoadEvent> {
+    const load = this.byId(loadId);
+    if (!load) throw new Error('This load no longer exists.');
+    const phase = applyEvent(load.phase, input.kind);
+    const at = Date.parse(input.at);
+    if (Number.isNaN(at)) throw new Error('Enter when it happened.');
+    if (at > now + FUTURE_TOLERANCE_MS) throw new Error('The time is in the future.');
+    if (load.lastEventAt && at < Date.parse(load.lastEventAt)) {
+      throw new Error('The time is before the previous update.');
+    }
+    if (needsPlace(input.kind) && !input.place) {
+      throw new Error(`"${EVENT_LABELS[input.kind]}" needs the place.`);
+    }
+    const event = await this.events.add({
+      id: newId(),
+      loadId,
+      kind: input.kind,
+      at: new Date(at).toISOString(),
+      place: input.place,
+      note: input.note.trim(),
+      createdAt: new Date(now).toISOString(),
+    });
+    // The database updated the load with a trigger; mirror it here.
+    this._items.update((list) => list.map((l) => (l.id === loadId ? { ...l, phase, lastEventAt: event.at } : l)));
+    return event;
+  }
+
+  /** Driving-time estimate for a driver, from the updates of all their loads. */
+  drivingTime(driverId: string, now: number): AetrStatus {
+    const loads = this.items().filter((l) => l.driverId === driverId && l.phase !== 'planned');
+    return aetrStatus(drivingIntervals(loads.map((l) => this.events.forLoad(l.id)), now), now);
+  }
+
+  private check(input: LoadInput, exceptId?: string): void {
+    const duplicate = this.findDuplicate(input.reference, exceptId);
+    if (duplicate) throw new Error(duplicate);
+    if (!input.stops.some((s) => s.kind === 'loading') || !input.stops.some((s) => s.kind === 'unloading')) {
+      throw new Error('The route needs at least one loading and one unloading place.');
+    }
+  }
+}
+
+function normalize(input: LoadInput): LoadInput {
+  return {
+    ...input,
+    reference: input.reference.trim().toUpperCase(),
+    cargo: input.cargo.trim(),
+    notes: input.notes.trim(),
+    tractorId: input.tractorId || null,
+    trailerId: input.trailerId || null,
+    driverId: input.driverId || null,
+    stops: input.stops.map((s) => ({ ...s, address: s.address.trim(), plannedAt: s.plannedAt || null })),
+  };
+}

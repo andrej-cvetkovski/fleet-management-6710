@@ -3,12 +3,20 @@ import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
-import { DEMO_LOADS, DEMO_UNLOADS_BY_COUNTRY, ETA_LABELS, LOAD_STATUS_LABELS } from '../../core/data/demo-data';
+import { Clock } from '../../core/clock';
+import { countryName } from '../../core/data/locations';
 import { expiryText } from '../../shared/expiry';
+import { DriversStore, driverName } from '../drivers/drivers.store';
+import { DrivingSummary, drivingSummary } from '../loads/driving-time/driving-time';
+import { PHASE_DETAIL, PHASE_LABELS, UpdateState, isActive, lastUnloading, routeText, timeAgo, updateState } from '../loads/load.model';
+import { LoadsStore } from '../loads/loads.store';
 import { vehicleDocuments } from '../vehicles/vehicle.model';
 import { VehiclesStore } from '../vehicles/vehicles.store';
 
 const TOP_DOCUMENTS = 8;
+/** Drivers whose next required stop is this close are listed under "Breaks coming up". */
+const BREAK_SOON_MIN = 60;
+const YEAR_MS = 365 * 24 * 60 * 60_000;
 
 @Component({
   selector: 'app-dashboard',
@@ -17,14 +25,55 @@ const TOP_DOCUMENTS = 8;
   styleUrl: './dashboard.scss',
 })
 export class Dashboard {
-  protected readonly user = inject(AuthService).user;
+  private readonly auth = inject(AuthService);
+  private readonly clock = inject(Clock);
+  private readonly drivers = inject(DriversStore);
+  protected readonly user = this.auth.user;
+  protected readonly canEdit = this.auth.canEditLoads;
   protected readonly vehicles = inject(VehiclesStore);
-  protected readonly statusLabels = LOAD_STATUS_LABELS;
-  protected readonly etaLabels = ETA_LABELS;
+  protected readonly loads = inject(LoadsStore);
+  protected readonly phaseLabels = PHASE_LABELS;
+  protected readonly phaseDetail = PHASE_DETAIL;
   protected readonly expiryText = expiryText;
 
-  protected readonly activeLoads = DEMO_LOADS.filter((l) => l.status !== 'closed' && l.status !== 'delivered');
-  private readonly atRiskCount = this.activeLoads.filter((l) => l.eta !== 'on_time').length;
+  protected readonly loadsLoading = computed(() => this.loads.loading() || this.loads.events.loading());
+
+  protected readonly activeLoads = computed(() => {
+    const now = this.clock.now();
+    this.vehicles.items();
+    return this.loads.active().map((load) => ({
+      load,
+      route: routeText(load),
+      truck: this.vehicles.byId(load.tractorId)?.plate ?? '—',
+      update: updateState(load, now) as UpdateState,
+      ago: timeAgo(load.lastEventAt, now),
+    }));
+  });
+  private readonly updatesDue = computed(() => this.activeLoads().filter((l) => l.update !== 'fresh').length);
+
+  /** Drivers on the road whose next required break or rest is within the hour (or already needed). */
+  protected readonly breaksSoon = computed(() => {
+    const now = this.clock.now();
+    this.loads.events.items();
+    this.drivers.items();
+    const out: { driverId: string; name: string; loadId: string; reference: string; summary: DrivingSummary; inMin: number }[] = [];
+    for (const load of this.loads.active()) {
+      const driver = this.drivers.byId(load.driverId);
+      if (!driver) continue;
+      const status = this.loads.drivingTime(driver.id, now);
+      const soon = status.next.inMin <= BREAK_SOON_MIN || status.breakStillNeededMin > 0;
+      if (!soon) continue;
+      out.push({
+        driverId: driver.id,
+        name: driverName(driver),
+        loadId: load.id,
+        reference: load.reference,
+        summary: drivingSummary(status),
+        inMin: status.breakStillNeededMin > 0 ? -1e6 : status.next.inMin,
+      });
+    }
+    return out.sort((a, b) => a.inMin - b.inMin);
+  });
 
   /** Expired or due-within-30-days documents across the fleet, most urgent first. */
   protected readonly documentsNeedingAction = computed(() =>
@@ -41,24 +90,34 @@ export class Dashboard {
     return { expired, due: docs.length - expired };
   });
 
-  protected readonly unloads = DEMO_UNLOADS_BY_COUNTRY;
-  private readonly maxUnloads = Math.max(...DEMO_UNLOADS_BY_COUNTRY.map((u) => u.count));
+  /** Unloaded loads of the last 12 months, by the country of the last unloading place. */
+  protected readonly unloads = computed(() => {
+    const since = this.clock.now() - YEAR_MS;
+    const counts = new Map<string, number>();
+    for (const load of this.loads.items()) {
+      if (load.phase !== 'delivered' || !load.lastEventAt || Date.parse(load.lastEventAt) < since) continue;
+      const country = lastUnloading(load)?.place.country;
+      if (country) counts.set(country, (counts.get(country) ?? 0) + 1);
+    }
+    const rows = [...counts].map(([code, count]) => ({ code, country: countryName(code), count })).sort((a, b) => b.count - a.count);
+    const max = Math.max(1, ...rows.map((r) => r.count));
+    return rows.map((r) => ({ ...r, width: `${Math.round((r.count / max) * 100)}%` }));
+  });
 
   protected readonly kpis = computed(() => {
-    const loading = this.vehicles.loading();
+    const loadsLoading = this.loadsLoading();
+    const vehiclesLoading = this.vehicles.loading();
     return [
-      { label: 'Active loads', value: this.activeLoads.length, icon: 'local_shipping', tone: 'primary' },
-      { label: 'Loads at risk', value: this.atRiskCount, icon: 'schedule', tone: 'warn' },
-      { label: 'Documents to act on', value: loading ? '–' : this.documentsNeedingAction().length, icon: 'assignment_late', tone: 'error' },
-      { label: 'Vehicles', value: loading ? '–' : this.vehicles.items().length, icon: 'rv_hookup', tone: 'neutral' },
+      { label: 'Loads on the road', value: loadsLoading ? '–' : this.activeLoads().length, icon: 'local_shipping', tone: 'primary', link: '/loads' },
+      { label: 'Updates due', value: loadsLoading ? '–' : this.updatesDue(), icon: 'notifications_active', tone: 'warn', link: '/loads' },
+      { label: `Breaks within ${BREAK_SOON_MIN} min`, value: loadsLoading ? '–' : this.breaksSoon().length, icon: 'coffee', tone: 'warn', link: '/loads' },
+      { label: 'Documents to act on', value: vehiclesLoading ? '–' : this.documentsNeedingAction().length, icon: 'assignment_late', tone: 'error', link: '/vehicles' },
     ];
   });
 
   constructor() {
     this.vehicles.load();
-  }
-
-  protected barWidth(count: number): string {
-    return `${Math.round((count / this.maxUnloads) * 100)}%`;
+    this.loads.load();
+    this.drivers.load();
   }
 }

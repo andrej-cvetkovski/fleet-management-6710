@@ -100,3 +100,20 @@ mat-nav-list a {
     padding: 20px 16px 40px;
   }
 }
+
+.reminder-button {
+  --mat-button-text-label-text-color: #8a5300;
+  background: #fff1d6;
+  margin-right: 4px;
+
+  &.overdue {
+    --mat-button-text-label-text-color: #a3261c;
+    background: #fde4e2;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .reminder-text {
+    display: none;
+  }
+}

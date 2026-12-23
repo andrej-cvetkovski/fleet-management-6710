@@ -5,7 +5,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { DEMO_LOADS } from '../../../core/data/demo-data';
+import { isActive } from '../../loads/load.model';
+import { LoadsStore } from '../../loads/loads.store';
 import { COUNTRIES, countryName, findCity, normalizeForSearch } from '../../../core/data/locations';
 import { PageState } from '../../../shared/page-state/page-state';
 import { Client } from '../client.model';
@@ -39,6 +40,7 @@ interface ClientRow {
 export class ClientList {
   private readonly router = inject(Router);
   protected readonly store = inject(ClientsStore);
+  private readonly loads = inject(LoadsStore);
 
   protected readonly query = signal('');
   protected readonly countryFilter = signal('');
@@ -55,7 +57,7 @@ export class ClientList {
         country,
         phone: contact?.phone ?? '',
         email: contact?.email ?? '',
-        activeLoads: DEMO_LOADS.filter((l) => l.clientId === client.id).length,
+        activeLoads: this.loads.forClient(client.id).filter((l) => isActive(l.phase)).length,
         searchText: normalizeForSearch(
           [client.name, client.vatNumber, client.timocomId, city?.name, country, ...client.contacts.flatMap((c) => [c.name, c.phone, c.email])].join(' '),
         ),
@@ -81,6 +83,7 @@ export class ClientList {
 
   constructor() {
     this.store.load();
+    this.loads.load();
   }
 
   protected clearFilters(): void {

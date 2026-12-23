@@ -1,0 +1,35 @@
+.loads-map {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 0; // keep Leaflet's panes under Material menus and dialogs
+  background: #e8eef5;
+}
+
+.map-truck {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  width: auto !important;
+  height: auto !important;
+  padding: 3px 8px 3px 4px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: #1f4fa8;
+  color: #ffffff;
+  font: 600 12px/1.2 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+
+  .material-symbols-outlined {
+    font-size: 18px;
+  }
+
+  // Reminder state: the colour is never the only signal (the table shows the same as text).
+  &.due {
+    background: #8a5300;
+  }
+  &.overdue {
+    background: #a3261c;
+  }
+}

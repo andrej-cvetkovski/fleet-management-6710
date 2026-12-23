@@ -5,7 +5,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { DemoLoad, loadForTruck } from '../../../core/data/demo-data';
+import { Clock } from '../../../core/clock';
+import { DrivingSummary, drivingSummary } from '../../loads/driving-time/driving-time';
+import { Load, isActive, routeText } from '../../loads/load.model';
+import { LoadsStore } from '../../loads/loads.store';
 import { normalizeForSearch } from '../../../core/data/locations';
 import { PageState } from '../../../shared/page-state/page-state';
 import { Vehicle } from '../../vehicles/vehicle.model';
@@ -17,7 +20,9 @@ interface DriverRow {
   name: string;
   tractor: Vehicle | undefined;
   trailer: Vehicle | undefined;
-  load: DemoLoad | undefined;
+  load: Load | undefined;
+  route: string;
+  driving: DrivingSummary | null;
   searchText: string;
 }
 
@@ -31,22 +36,30 @@ export class DriverList {
   private readonly router = inject(Router);
   private readonly vehicles = inject(VehiclesStore);
   protected readonly store = inject(DriversStore);
+  private readonly loads = inject(LoadsStore);
+  private readonly clock = inject(Clock);
 
   protected readonly query = signal('');
   protected readonly statusFilter = signal<'active' | 'inactive' | ''>('active');
 
   private readonly rows = computed<DriverRow[]>(() => {
     this.vehicles.items();
+    this.loads.items();
+    this.loads.events.items();
+    const now = this.clock.now();
     return this.store.drivers().map((driver) => {
       const tractor = this.vehicles.byId(driver.tractorId);
       const trailer = tractor ? this.vehicles.trailerOf(tractor.id) : undefined;
       const name = driverName(driver);
+      const load = this.loads.currentFor('driverId', driver.id);
       return {
         driver,
         name,
         tractor,
         trailer,
-        load: loadForTruck(tractor?.plate),
+        load,
+        route: load ? routeText(load) : '',
+        driving: load && isActive(load.phase) ? drivingSummary(this.loads.drivingTime(driver.id, now)) : null,
         searchText: normalizeForSearch([name, ...driver.phones, ...driver.phones.map((p) => p.replace(/\D/g, '')), tractor?.plate, trailer?.plate].join(' ')),
       };
     });
@@ -64,6 +77,7 @@ export class DriverList {
   constructor() {
     this.store.load();
     this.vehicles.load();
+    this.loads.load();
   }
 
   protected clearFilters(): void {

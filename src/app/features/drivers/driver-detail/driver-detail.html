@@ -81,14 +81,11 @@
       @if (load(); as l) {
         <dl class="facts">
           <dt>Load</dt>
-          <dd><strong>{{ l.reference }}</strong> · {{ l.client }}</dd>
+          <dd><a [routerLink]="['/loads', l.id]"><strong>{{ l.reference }}</strong></a> · {{ loadInfo()?.client }}</dd>
           <dt>Route</dt>
-          <dd>{{ l.from }} → {{ l.to }}</dd>
+          <dd>{{ loadInfo()?.route }}</dd>
           <dt>Status</dt>
-          <dd>
-            <span class="pill" [class]="l.status">{{ statusLabels[l.status] }}</span>
-            <span class="pill" [class]="l.eta">{{ etaLabels[l.eta] }}</span>
-          </dd>
+          <dd><span class="pill" [class]="l.phase">{{ phaseLabels[l.phase] }}</span></dd>
         </dl>
       } @else {
         <app-page-state icon="local_shipping" title="No active load" />
@@ -96,12 +93,8 @@
     </section>
 
     <section class="panel" aria-labelledby="time-title">
-      <h2 class="panel-title" id="time-title"><mat-icon>timer</mat-icon>Driving time</h2>
-      <app-page-state
-        icon="timer"
-        title="Not tracked yet"
-        message="Remaining driving time and the next required break will show here once road events are logged."
-      />
+      <h2 class="panel-title" id="time-title"><mat-icon>timer</mat-icon>Driving time (AETR)</h2>
+      <app-driving-time-panel [driverId]="d.id" />
     </section>
   </div>
 }

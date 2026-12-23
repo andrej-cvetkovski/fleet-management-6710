@@ -1,0 +1,147 @@
+<header class="page-header">
+  <div>
+    <h1>Loads</h1>
+    <p>
+      @if (canEdit()) {
+        Every load on the road, updated by you. Active loads should get an update every 15 minutes.
+      } @else {
+        Every load on the road, as the dispatchers update it. View only.
+      }
+    </p>
+  </div>
+  @if (canEdit()) {
+    <a mat-flat-button routerLink="/loads/new">
+      <mat-icon>add</mat-icon>
+      New load
+    </a>
+  }
+</header>
+
+@if (!loading() && canEdit() && counts().updates) {
+  <div class="reminder" role="status">
+    <mat-icon>notifications_active</mat-icon>
+    <span>
+      <strong>{{ counts().updates }} {{ counts().updates === 1 ? 'load needs' : 'loads need' }} an update.</strong>
+      Call the driver and record where the truck is.
+    </span>
+    @if (view() !== 'updates') {
+      <button mat-stroked-button type="button" (click)="setView('updates')">Show them</button>
+    }
+  </div>
+}
+
+<section class="panel">
+  @if (loading()) {
+    <app-page-state kind="loading" title="Loading loads…" />
+  } @else if (store.status() === 'error' || store.events.status() === 'error') {
+    <app-page-state kind="error" icon="error" title="Loads could not be loaded" [message]="store.error() ?? store.events.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  } @else if (store.items().length === 0) {
+    <app-page-state icon="local_shipping" title="No loads yet" [message]="canEdit() ? 'Add the first load to start tracking it.' : 'Loads appear here once a dispatcher adds them.'">
+      @if (canEdit()) {
+        <a mat-flat-button routerLink="/loads/new">New load</a>
+      }
+    </app-page-state>
+  } @else {
+    <div class="filters">
+      <mat-button-toggle-group [value]="view()" (change)="setView($event.value)" aria-label="Which loads" hideSingleSelectionIndicator>
+        <mat-button-toggle value="active">On the road ({{ counts().active }})</mat-button-toggle>
+        @if (canEdit()) {
+          <mat-button-toggle value="updates">Needs update ({{ counts().updates }})</mat-button-toggle>
+        }
+        <mat-button-toggle value="planned">Planned ({{ counts().planned }})</mat-button-toggle>
+        <mat-button-toggle value="finished">Finished ({{ counts().finished }})</mat-button-toggle>
+        <mat-button-toggle value="all">All</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+        <mat-label>Search</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Load, client, city, plate, driver…" />
+        @if (query()) {
+          <button mat-icon-button matSuffix (click)="query.set('')" aria-label="Clear search"><mat-icon>close</mat-icon></button>
+        }
+      </mat-form-field>
+
+      <button mat-button type="button" (click)="showMap.set(!showMap())" [attr.aria-pressed]="showMap()">
+        <mat-icon>map</mat-icon>{{ showMap() ? 'Hide map' : 'Show map' }}
+      </button>
+    </div>
+
+    @if (showMap() && markers().length) {
+      <div class="map">
+        <app-loads-map [markers]="markers()" height="340px" ariaLabel="Map of loads on the road" (selected)="open($event)" />
+        <p class="muted small legend">
+          <span class="dot fresh"></span>Up to date
+          <span class="dot due"></span>Update due (15+ min)
+          <span class="dot overdue"></span>Overdue (25+ min) · Last known position. Click a truck to open the load.
+        </p>
+      </div>
+    }
+
+    <p class="muted count" role="status">{{ filtered().length }} {{ filtered().length === 1 ? 'load' : 'loads' }}</p>
+
+    @if (filtered().length === 0) {
+      <app-page-state icon="search_off" title="No loads here" message="Try another view or search." />
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table clickable">
+          <thead>
+            <tr>
+              <th scope="col">Load</th>
+              <th scope="col">Route</th>
+              <th scope="col" class="hide-md">Truck</th>
+              <th scope="col" class="hide-sm">Driver</th>
+              <th scope="col">Status</th>
+              <th scope="col">Last update</th>
+              <th scope="col" class="hide-md">Driving time</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filtered(); track row.load.id) {
+              <tr (click)="open(row.load.id)">
+                <td>
+                  <a class="row-link" [routerLink]="['/loads', row.load.id]" (click)="$event.stopPropagation()">{{ row.load.reference }}</a>
+                  <div class="muted small">{{ row.client }}</div>
+                </td>
+                <td>
+                  {{ row.route }}
+                  @if (row.unloadingAt && row.load.phase !== 'delivered' && row.load.phase !== 'cancelled') {
+                    <div class="muted small">{{ row.unloadingAt }}</div>
+                  }
+                </td>
+                <td class="hide-md">
+                  <span class="plate">{{ row.tractor || '—' }}</span>
+                  @if (row.trailer) {
+                    <div class="muted small plate">{{ row.trailer }}</div>
+                  }
+                </td>
+                <td class="hide-sm">{{ row.driver || '—' }}</td>
+                <td>
+                  <span class="pill" [class]="row.load.phase">{{ row.status }}</span>
+                  @if (row.statusDetail || row.where) {
+                    <div class="muted small">{{ row.statusDetail }}{{ row.statusDetail && row.where ? ' · ' : '' }}{{ row.where }}</div>
+                  }
+                </td>
+                <td>
+                  {{ row.updatedAgo }}
+                  @if (row.update !== 'fresh') {
+                    <div><span class="pill" [class]="row.update === 'overdue' ? 'expired' : 'due'">{{ updateLabels[row.update] }}</span></div>
+                  }
+                </td>
+                <td class="hide-md driving">
+                  @if (row.driving; as d) {
+                    <span class="pill" [class]="d.tone"><mat-icon aria-hidden="true">{{ d.icon }}</mat-icon>{{ d.text }}</span>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

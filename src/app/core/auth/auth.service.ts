@@ -30,6 +30,11 @@ export class AuthService {
 
   readonly user = this._user.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
+  /** Dispatchers and admins add and update loads; everyone else (the accountant) only views them. The database enforces the same rule. */
+  readonly canEditLoads = computed(() => {
+    const role = this._user()?.role;
+    return role === 'dispatcher' || role === 'admin';
+  });
   readonly initials = computed(() =>
     (this._user()?.name ?? '')
       .split(' ')

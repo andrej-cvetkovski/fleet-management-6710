@@ -41,6 +41,20 @@
       }
       <span class="spacer"></span>
 
+      @if (reminders.pending().length; as count) {
+        <a
+          mat-button
+          class="reminder-button"
+          [class.overdue]="reminders.overdue()"
+          routerLink="/loads"
+          [queryParams]="{ show: 'updates' }"
+          [attr.aria-label]="count + (count === 1 ? ' load needs' : ' loads need') + ' an update'"
+        >
+          <mat-icon>notifications_active</mat-icon>
+          {{ count }}<span class="reminder-text">&nbsp;to update</span>
+        </a>
+      }
+
       @if (auth.user(); as user) {
         <button mat-button class="user" [matMenuTriggerFor]="userMenu" aria-label="Account menu">
           <span class="avatar" aria-hidden="true">{{ auth.initials() }}</span>

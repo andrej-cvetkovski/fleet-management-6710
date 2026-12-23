@@ -1,0 +1,165 @@
+import { DecimalPipe } from '@angular/common';
+import { Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { AuthService } from '../../../core/auth/auth.service';
+import { Clock } from '../../../core/clock';
+import { placeLabel, placeShort } from '../../../core/data/places';
+import { formatDateTime, formatWhen } from '../../../shared/datetime';
+import { PageState } from '../../../shared/page-state/page-state';
+import { ClientsStore } from '../../clients/clients.store';
+import { DriversStore, driverName } from '../../drivers/drivers.store';
+import { VehiclesStore } from '../../vehicles/vehicles.store';
+import { DrivingTimePanel } from '../driving-time/driving-time-panel';
+import {
+  EVENT_ICONS,
+  EVENT_LABELS,
+  NEXT_EVENTS,
+  PHASE_DETAIL,
+  PHASE_LABELS,
+  RoadEvent,
+  RoadEventKind,
+  STOP_LABELS,
+  UPDATE_DUE_MIN,
+  isActive,
+  lastUnloading,
+  timeAgo,
+  updateState,
+} from '../load.model';
+import { LoadsStore } from '../loads.store';
+import { LoadsMap, MapMarker } from '../loads-map/loads-map';
+import { RoadEventDialog, RoadEventDialogData } from '../road-event-dialog/road-event-dialog';
+
+@Component({
+  selector: 'app-load-detail',
+  imports: [DecimalPipe, RouterLink, MatButtonModule, MatIconModule, PageState, LoadsMap, DrivingTimePanel],
+  templateUrl: './load-detail.html',
+  styleUrl: './load-detail.scss',
+})
+export class LoadDetail {
+  /** From the route, /loads/:id */
+  readonly id = input.required<string>();
+
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly clock = inject(Clock);
+  protected readonly store = inject(LoadsStore);
+  protected readonly clients = inject(ClientsStore);
+  protected readonly vehicles = inject(VehiclesStore);
+  protected readonly drivers = inject(DriversStore);
+  protected readonly canEdit = inject(AuthService).canEditLoads;
+
+  protected readonly phaseLabels = PHASE_LABELS;
+  protected readonly phaseDetail = PHASE_DETAIL;
+  protected readonly eventLabels = EVENT_LABELS;
+  protected readonly eventIcons = EVENT_ICONS;
+  protected readonly stopLabels = STOP_LABELS;
+  protected readonly placeLabel = placeLabel;
+  protected readonly placeShort = placeShort;
+  protected readonly formatDateTime = formatDateTime;
+  protected readonly dueMinutes = UPDATE_DUE_MIN;
+
+  protected readonly loading = computed(() => this.store.loading() || this.store.events.loading());
+  protected readonly load = computed(() => {
+    this.store.items();
+    return this.store.byId(this.id());
+  });
+  protected readonly client = computed(() => {
+    this.clients.items();
+    return this.clients.byId(this.load()?.clientId);
+  });
+  protected readonly tractor = computed(() => {
+    this.vehicles.items();
+    return this.vehicles.byId(this.load()?.tractorId);
+  });
+  protected readonly trailer = computed(() => {
+    this.vehicles.items();
+    return this.vehicles.byId(this.load()?.trailerId);
+  });
+  protected readonly driver = computed(() => {
+    this.drivers.items();
+    return this.drivers.byId(this.load()?.driverId);
+  });
+  protected readonly driverName = computed(() => {
+    const d = this.driver();
+    return d ? driverName(d) : '';
+  });
+
+  /** Oldest first (for the map line); the timeline shows them newest first. */
+  protected readonly events = computed(() => this.store.events.forLoad(this.id()));
+  protected readonly timeline = computed(() => [...this.events()].reverse());
+  protected readonly nextEvents = computed(() => {
+    const l = this.load();
+    return l ? NEXT_EVENTS[l.phase] : [];
+  });
+
+  protected readonly update = computed(() => {
+    const l = this.load();
+    return l ? updateState(l, this.clock.now()) : 'fresh';
+  });
+  protected readonly updatedAgo = computed(() => timeAgo(this.load()?.lastEventAt ?? null, this.clock.now()));
+  protected readonly isActive = computed(() => !!this.load() && isActive(this.load()!.phase));
+  protected readonly lastPlace = computed(() => this.store.events.lastPlaced(this.id())?.place ?? null);
+
+  protected readonly markers = computed<MapMarker[]>(() => {
+    const l = this.load();
+    if (!l) return [];
+    const stops: MapMarker[] = l.stops.map((s, i) => ({
+      id: `stop-${i}`,
+      lat: s.place.lat,
+      lng: s.place.lng,
+      kind: s.kind,
+      label: `${i + 1}. ${STOP_LABELS[s.kind]}: ${placeShort(s.place)}${s.plannedAt ? ' · ' + formatDateTime(s.plannedAt) : ''}`,
+    }));
+    const updates: MapMarker[] = this.events()
+      .filter((e) => e.place)
+      .map((e) => ({ id: e.id, lat: e.place!.lat, lng: e.place!.lng, kind: 'update', label: `${EVENT_LABELS[e.kind]}: ${placeShort(e.place)} · ${formatDateTime(e.at)}` }));
+    const last = this.lastPlace();
+    const truck: MapMarker[] =
+      last && this.isActive()
+        ? [{ id: l.id, lat: last.lat, lng: last.lng, kind: 'truck', label: this.tractor()?.plate ?? l.reference, tooltip: `Last known position: ${placeShort(last)}`, tone: this.update() }]
+        : [];
+    return [...stops, ...updates, ...truck];
+  });
+
+  /** Where the truck has been, in order: loading place, then each update with a place. */
+  protected readonly path = computed<[number, number][]>(() => {
+    const l = this.load();
+    if (!l) return [];
+    const start = l.stops[0]?.place;
+    const visited = this.events().filter((e) => e.place).map((e) => [e.place!.lat, e.place!.lng] as [number, number]);
+    return start && !visited.length ? [] : [...(start ? [[start.lat, start.lng] as [number, number]] : []), ...visited];
+  });
+
+  constructor() {
+    this.store.load();
+    this.clients.load();
+    this.vehicles.load();
+    this.drivers.load();
+  }
+
+  protected when(iso: string): string {
+    return formatWhen(iso, this.clock.now());
+  }
+
+  protected record(kind: RoadEventKind): void {
+    const load = this.load();
+    if (!load) return;
+    // Suggest a sensible place: the unloading city when unloading, otherwise the last known position.
+    const place = kind === 'unloaded' ? lastUnloading(load)?.place : kind === 'departed' ? load.stops[0]?.place : this.lastPlace();
+    this.dialog
+      .open<RoadEventDialog, RoadEventDialogData, RoadEvent>(RoadEventDialog, {
+        data: { load, kind, place: kind === 'break' || kind === 'resumed' ? null : place },
+        width: '640px',
+        maxWidth: '95vw',
+        autoFocus: 'dialog',
+      })
+      .afterClosed()
+      .subscribe((event) => {
+        if (event) this.snackBar.open(`${EVENT_LABELS[event.kind]} recorded`, undefined, { duration: 2500 });
+      });
+  }
+}

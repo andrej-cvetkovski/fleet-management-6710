@@ -5,10 +5,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { DEMO_LOADS, ETA_LABELS, LOAD_STATUS_LABELS } from '../../../core/data/demo-data';
 import { countryName, findCity } from '../../../core/data/locations';
 import { PageState } from '../../../shared/page-state/page-state';
 import { formatIban } from '../../../shared/validators';
+import { formatDateTime } from '../../../shared/datetime';
+import { PHASE_LABELS, routeText } from '../../loads/load.model';
+import { LoadsStore } from '../../loads/loads.store';
+import { VehiclesStore } from '../../vehicles/vehicles.store';
 import { ClientsStore } from '../clients.store';
 
 @Component({
@@ -24,8 +27,9 @@ export class ClientDetail {
   private readonly clipboard = inject(Clipboard);
   private readonly snackBar = inject(MatSnackBar);
   protected readonly store = inject(ClientsStore);
-  protected readonly statusLabels = LOAD_STATUS_LABELS;
-  protected readonly etaLabels = ETA_LABELS;
+  private readonly loadsStore = inject(LoadsStore);
+  private readonly vehicles = inject(VehiclesStore);
+  protected readonly phaseLabels = PHASE_LABELS;
 
   protected readonly client = computed(() => {
     this.store.clients(); // re-run when the list changes
@@ -34,10 +38,21 @@ export class ClientDetail {
   protected readonly city = computed(() => findCity(this.client()?.cityId));
   protected readonly country = computed(() => countryName(this.city()?.countryCode));
   protected readonly iban = computed(() => formatIban(this.client()?.iban ?? ''));
-  protected readonly loads = computed(() => DEMO_LOADS.filter((l) => l.clientId === this.id()));
+  /** This client's loads: on the road first, then planned, then finished. */
+  protected readonly loads = computed(() => {
+    this.vehicles.items();
+    return this.loadsStore.forClient(this.id()).map((load) => ({
+      load,
+      route: routeText(load),
+      truck: this.vehicles.byId(load.tractorId)?.plate ?? '—',
+      when: formatDateTime(load.lastEventAt ?? load.stops[0]?.plannedAt),
+    }));
+  });
 
   constructor() {
     this.store.load();
+    this.loadsStore.load();
+    this.vehicles.load();
   }
 
   protected copy(label: string, value: string): void {

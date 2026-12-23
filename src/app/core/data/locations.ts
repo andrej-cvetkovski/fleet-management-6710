@@ -103,8 +103,19 @@ export function findCity(id: string | null | undefined): City | undefined {
   return id ? citiesById.get(id) : undefined;
 }
 
+let regionNames: Intl.DisplayNames | undefined;
+
+/** English country name for an ISO code; works for every country, not only those in COUNTRIES. */
 export function countryName(code: string | null | undefined): string {
-  return (code && countriesByCode.get(code)?.name) || '';
+  if (!code) return '';
+  const known = countriesByCode.get(code)?.name;
+  if (known) return known;
+  try {
+    regionNames ??= new Intl.DisplayNames(['en'], { type: 'region' });
+    return regionNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 /** "Munich, Germany" */

@@ -12,6 +12,7 @@ interface FakeAccount {
 const ACCOUNTS: FakeAccount[] = [
   { id: 'u-1', email: DEMO_CREDENTIALS.email, password: DEMO_CREDENTIALS.password, staff: { name: 'Demo Dispatcher', role: 'dispatcher' } },
   { id: 'u-2', email: 'elena.stojanovska@fleet.demo', password: 'elena2026', staff: { name: 'Elena Stojanovska', role: 'accountant' } },
+  { id: 'u-3', email: 'admin@fleet.demo', password: 'admin2026', staff: { name: 'Test Admin', role: 'admin' } },
   { id: 'u-9', email: 'outsider@fleet.demo', password: 'outsider1', staff: null },
 ];
 
@@ -101,6 +102,15 @@ describe('AuthService', () => {
     await expect(auth.signIn('outsider@fleet.demo', 'outsider1')).rejects.toThrow('no access');
     expect(auth.isAuthenticated()).toBe(false);
     expect(fake.signOutCalls).toBe(1);
+  });
+
+  it('lets dispatchers and admins change loads, but not the accountant', async () => {
+    for (const [id, expected] of [['u-1', true], ['u-3', true], ['u-2', false]] as const) {
+      TestBed.resetTestingModule();
+      const auth = setup(id);
+      await auth.ready;
+      expect(auth.canEditLoads(), id).toBe(expected);
+    }
   });
 
   it('signs out', async () => {

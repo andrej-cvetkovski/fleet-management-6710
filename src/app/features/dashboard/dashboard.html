@@ -3,54 +3,92 @@
     <h1>Dashboard</h1>
     <p>Welcome back{{ user() ? ', ' + user()!.name : '' }}. Here is what needs attention today.</p>
   </div>
-  <a mat-flat-button routerLink="/loads">
-    <mat-icon>add</mat-icon>
-    New load
-  </a>
+  @if (canEdit()) {
+    <a mat-flat-button routerLink="/loads/new">
+      <mat-icon>add</mat-icon>
+      New load
+    </a>
+  }
 </header>
 
 <section class="kpis" aria-label="Key figures">
   @for (kpi of kpis(); track kpi.label) {
-    <div class="panel kpi" [class]="kpi.tone">
+    <a class="panel kpi" [class]="kpi.tone" [routerLink]="kpi.link">
       <span class="kpi-icon"><mat-icon>{{ kpi.icon }}</mat-icon></span>
       <div>
         <div class="kpi-value">{{ kpi.value }}</div>
         <div class="muted">{{ kpi.label }}</div>
       </div>
-    </div>
+    </a>
   }
 </section>
 
 <div class="grid">
   <section class="panel loads" aria-labelledby="loads-title">
-    <h2 class="panel-title" id="loads-title"><mat-icon>route</mat-icon>Active loads</h2>
-    <div class="table-scroll">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th scope="col">Load</th>
-            <th scope="col">Route</th>
-            <th scope="col">Truck</th>
-            <th scope="col">Status</th>
-            <th scope="col">ETA</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (load of activeLoads; track load.reference) {
+    <h2 class="panel-title" id="loads-title"><mat-icon>route</mat-icon>Loads on the road</h2>
+    @if (loadsLoading()) {
+      <p class="muted" role="status">Loading loads…</p>
+    } @else if (activeLoads().length === 0) {
+      <p class="muted">No loads on the road right now.</p>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
             <tr>
-              <td>
-                <strong>{{ load.reference }}</strong>
-                <div class="muted small">{{ load.client }}</div>
-              </td>
-              <td>{{ load.from }} → {{ load.to }}</td>
-              <td>{{ load.truck }}</td>
-              <td><span class="pill" [class]="load.status">{{ statusLabels[load.status] }}</span></td>
-              <td><span class="pill" [class]="load.eta">{{ etaLabels[load.eta] }}</span></td>
+              <th scope="col">Load</th>
+              <th scope="col">Route</th>
+              <th scope="col">Truck</th>
+              <th scope="col">Status</th>
+              <th scope="col">Last update</th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            @for (row of activeLoads(); track row.load.id) {
+              <tr>
+                <td><a class="row-link" [routerLink]="['/loads', row.load.id]">{{ row.load.reference }}</a></td>
+                <td>{{ row.route }}</td>
+                <td>{{ row.truck }}</td>
+                <td>
+                  <span class="pill" [class]="row.load.phase">{{ phaseLabels[row.load.phase] }}</span>
+                  @if (phaseDetail[row.load.phase]; as detail) {
+                    <div class="muted small">{{ detail }}</div>
+                  }
+                </td>
+                <td>
+                  {{ row.ago }}
+                  @if (row.update !== 'fresh') {
+                    <div><span class="pill" [class]="row.update === 'overdue' ? 'expired' : 'due'">{{ row.update === 'overdue' ? 'Overdue' : 'Update due' }}</span></div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <a mat-button routerLink="/loads">Open the loads board</a>
+  </section>
+
+  <section class="panel" aria-labelledby="breaks-title">
+    <h2 class="panel-title" id="breaks-title"><mat-icon>coffee</mat-icon>Breaks coming up</h2>
+    @if (loadsLoading()) {
+      <p class="muted" role="status">Working out driving time…</p>
+    } @else {
+      <ul class="doc-list">
+        @for (b of breaksSoon(); track b.driverId) {
+          <li>
+            <div>
+              <a class="row-link" [routerLink]="['/drivers', b.driverId]">{{ b.name }}</a>
+              <div class="muted small"><a [routerLink]="['/loads', b.loadId]">{{ b.reference }}</a></div>
+            </div>
+            <span class="pill" [class]="b.summary.tone">{{ b.summary.text }}</span>
+          </li>
+        } @empty {
+          <li class="muted">No driver needs a break or rest within the hour.</li>
+        }
+      </ul>
+      <p class="muted small">AETR estimate from the dispatchers' updates.</p>
+    }
   </section>
 
   <section class="panel" aria-labelledby="docs-title">
@@ -82,15 +120,19 @@
   </section>
 
   <section class="panel" aria-labelledby="unloads-title">
-    <h2 class="panel-title" id="unloads-title"><mat-icon>public</mat-icon>Unloads by country</h2>
-    <ul class="bars">
-      @for (row of unloads; track row.country) {
-        <li>
-          <span class="bar-label">{{ row.country }}</span>
-          <span class="bar-track"><span class="bar" [style.width]="barWidth(row.count)"></span></span>
-          <span class="bar-value">{{ row.count }}</span>
-        </li>
-      }
-    </ul>
+    <h2 class="panel-title" id="unloads-title"><mat-icon>public</mat-icon>Unloads by country (last 12 months)</h2>
+    @if (unloads().length) {
+      <ul class="bars">
+        @for (row of unloads(); track row.code) {
+          <li>
+            <span class="bar-label">{{ row.country }}</span>
+            <span class="bar-track"><span class="bar" [style.width]="row.width"></span></span>
+            <span class="bar-value">{{ row.count }}</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">{{ loadsLoading() ? 'Loading…' : 'No unloaded loads yet.' }}</p>
+    }
   </section>
 </div>

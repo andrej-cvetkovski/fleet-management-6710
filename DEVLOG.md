@@ -60,3 +60,19 @@
 - **Bundle:** the Supabase library loads as its own chunk, so the startup bundle stays at about 339 kB.
 - Old `fm.*` data left in browsers by the previous version is cleaned up on start.
 - Tests: 59 pass.
+
+## 2026-12-23: Loads, road updates and driving time
+
+- **Who can do what:** only dispatchers add and edit loads and record road updates; everyone else views. Enforced in the database (`is_dispatcher()` in the row-level security policies), and the screens hide the buttons.
+- **New load** (`/loads/new`): load number, client, cargo, weight, price, notes; tractor, trailer and driver from the lists already in the system (picking a tractor fills in its trailer and driver); a route of loading and unloading stops in driving order; and the starting status (planned, or already loaded and on the road). It warns, without blocking, when the driver or truck is already on another open load.
+- **City search:** every European city with 5,000+ inhabitants (20,299 cities in 53 countries, from GeoNames), loaded on first use. It ignores accents ("stip" finds Štip) and can narrow by country ("frankfurt, de").
+- **Road updates:** loaded and departed, position, break started, driving again, arrived at the border, crossed the border, unloaded (or cancelled while planned). Only the steps that make sense are offered, in the app and in a database trigger, which also refuses times out of order or in the future. Editing a load can never change its status.
+- **Reminders:** an active load needs an update every 15 minutes. After 15 it shows "Update due", after 25 "Overdue": in the list, on the load, as a counter in the top bar and the browser tab, and as a message when a load becomes due. Dispatchers only.
+- **Driving time (AETR):** a pure, unit-tested engine works out each driver's driving from the updates: time to the next break (4 h 30, then 45 min or 15 + 30), daily driving (9 h, 10 h twice a week, reset by a 9-hour rest), weekly (56 h) and two-week (90 h) totals. Shown on the load, the driver, the loads board, the driver list, and as "Breaks coming up" on the dashboard.
+- **Map:** Leaflet with OpenStreetMap. The board shows trucks at their last known position, coloured by reminder state (also shown as text). The load page shows the stops and the path from the updates.
+- **Live:** loads and road updates use Supabase Realtime, so viewers see a dispatcher's update without reloading.
+- **Dashboard, clients, drivers** now use the real loads; the old sample-loads file is gone. "Unloads by country" counts unloaded loads of the last 12 months.
+- **Sample data:** 21 loads with 134 road updates, all relative to the time the seed runs: one driver 30 minutes from a break, one on a break, one waiting at the border with an overdue update, one close to the daily limit, planned and finished loads, a subcontracted load and a cancelled one.
+- Not done yet: the rest-aware ETA, deleting loads, and correcting a wrong road update (for now, add the right one after it).
+- Tests: 103 pass (AETR rules, status rules, reminders, city search, loads store and seed data).
+- **Later the same day:** admins can now change loads as well as dispatchers (`can_edit_loads()` replaces `is_dispatcher()`, in `0003_admins_edit_loads.sql`); only the accountant is view-only. Viktor Nikolov's role changed from admin to dispatcher, and Andrej Cvetkovski was added as the admin.

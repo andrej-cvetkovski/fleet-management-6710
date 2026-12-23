@@ -1,5 +1,5 @@
 import { InjectionToken, computed, inject, signal } from '@angular/core';
-import type { PostgrestError } from '@supabase/supabase-js';
+import type { PostgrestError, RealtimeChannel } from '@supabase/supabase-js';
 import { SUPABASE, SupabaseLoader } from '../core/supabase/supabase';
 
 export type FetchStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -10,6 +10,8 @@ export interface TableBackend {
   insert<T extends { id: string }>(table: string, row: T): Promise<T>;
   update<T extends { id: string }>(table: string, row: T): Promise<T>;
   remove(table: string, id: string): Promise<void>;
+  /** Calls `onChange` whenever anyone changes the table. Returns a function that stops listening. */
+  subscribe?(table: string, onChange: () => void): () => void;
 }
 
 export const TABLE_BACKEND = new InjectionToken<TableBackend>('TABLE_BACKEND', {
@@ -30,6 +32,8 @@ export abstract class DataTable<T extends { id: string }> {
   protected abstract readonly label: string;
   /** Sample rows, used only by the in-memory backend (tests). The database is seeded by supabase/seed.sql. */
   protected abstract seed(): T[];
+  /** Reload automatically when someone else changes the table (Supabase Realtime). */
+  protected readonly live: boolean = false;
 
   private readonly backend = inject(TABLE_BACKEND);
   protected readonly _items = signal<T[]>([]);
@@ -51,9 +55,31 @@ export abstract class DataTable<T extends { id: string }> {
     try {
       this._items.set(await this.backend.list<T>(this.table, () => this.seed()));
       this._status.set('ready');
+      this.listen();
     } catch (e) {
       this._error.set(`The ${this.label} could not be loaded. ${e instanceof Error ? e.message : ''}`.trim());
       this._status.set('error');
+    }
+  }
+
+  private unsubscribe?: () => void;
+  private refreshTimer?: ReturnType<typeof setTimeout>;
+
+  private listen(): void {
+    if (!this.live || this.unsubscribe || !this.backend.subscribe) return;
+    this.unsubscribe = this.backend.subscribe(this.table, () => {
+      // Several changes often arrive together (an update plus its trigger): reload once.
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = setTimeout(() => this.refresh(), 300);
+    });
+  }
+
+  /** Reloads without showing the loading state. */
+  private async refresh(): Promise<void> {
+    try {
+      this._items.set(await this.backend.list<T>(this.table, () => this.seed()));
+    } catch {
+      // Keep what we have; the next change or a page reload will try again.
     }
   }
 
@@ -119,6 +145,22 @@ export class SupabaseBackend implements TableBackend {
   async remove(table: string, id: string): Promise<void> {
     const { error } = await (await this.client()).from(table).delete().eq('id', id);
     if (error) throw toError(error);
+  }
+
+  subscribe(table: string, onChange: () => void): () => void {
+    let channel: RealtimeChannel | undefined;
+    let stopped = false;
+    this.client().then((db) => {
+      if (stopped) return;
+      channel = db
+        .channel(`table-${table}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange())
+        .subscribe();
+    });
+    return () => {
+      stopped = true;
+      channel?.unsubscribe();
+    };
   }
 }
 

@@ -82,3 +82,9 @@ address {
     font-size: 18px;
   }
 }
+
+@media (max-width: 599.98px) {
+  .hide-sm {
+    display: none;
+  }
+}
