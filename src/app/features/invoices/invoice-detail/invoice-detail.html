@@ -1,0 +1,131 @@
+<a class="back-link" routerLink="/invoices"><mat-icon>arrow_back</mat-icon>Invoices</a>
+
+@if (loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading invoice…" /></section>
+} @else if (store.status() === 'error') {
+  <section class="panel">
+    <app-page-state kind="error" icon="error" title="Invoice could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  </section>
+} @else if (!invoice()) {
+  <section class="panel">
+    <app-page-state icon="search_off" title="Invoice not found" message="It may have been deleted, or the link is wrong.">
+      <a mat-stroked-button routerLink="/invoices">Back to invoices</a>
+    </app-page-state>
+  </section>
+} @else {
+  @let i = invoice()!;
+
+  <header class="page-header">
+    <div>
+      <h1>Invoice {{ i.number }}</h1>
+      <p>{{ client()?.name ?? 'Unknown client' }} · € {{ totals().total | number: '1.2-2' }}</p>
+    </div>
+    <div class="actions">
+      <button mat-stroked-button (click)="remove()"><mat-icon>delete</mat-icon>Delete</button>
+      <a mat-flat-button [routerLink]="['/invoices', i.id, 'edit']"><mat-icon>edit</mat-icon>Edit</a>
+    </div>
+  </header>
+
+  <div class="detail-grid">
+    <section class="panel" aria-labelledby="invoice-title">
+      <h2 class="panel-title" id="invoice-title"><mat-icon>receipt_long</mat-icon>Invoice</h2>
+      <dl class="facts">
+        <dt>Client</dt>
+        <dd>
+          @if (client(); as c) {
+            <a [routerLink]="['/clients', c.id]">{{ c.name }}</a>
+          } @else {
+            —
+          }
+        </dd>
+        <dt>Invoice number</dt>
+        <dd>{{ i.number }}</dd>
+        <dt>Date of invoice</dt>
+        <dd>{{ i.issueDate | date: 'd MMM y' }}</dd>
+        <dt>Payment days</dt>
+        <dd>{{ i.paymentDays }}</dd>
+        <dt>Planned payment</dt>
+        <dd><strong>{{ i.dueDate | date: 'EEE d MMM y' }}</strong></dd>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="truck-title">
+      <h2 class="panel-title" id="truck-title"><mat-icon>local_shipping</mat-icon>Truck and trailer</h2>
+      <dl class="facts">
+        <dt>Truck</dt>
+        <dd>
+          @if (i.tractorId) {
+            <a class="mono" [routerLink]="['/vehicles', i.tractorId]">{{ i.tractorPlate }}</a>
+          } @else {
+            <span class="mono">{{ i.tractorPlate }}</span>&nbsp;<span class="muted small">(temporary)</span>
+          }
+        </dd>
+        <dt>Trailer</dt>
+        <dd>
+          @if (i.trailerId) {
+            <a class="mono" [routerLink]="['/vehicles', i.trailerId]">{{ i.trailerPlate }}</a>
+          } @else if (i.trailerPlate) {
+            <span class="mono">{{ i.trailerPlate }}</span>&nbsp;<span class="muted small">(temporary)</span>
+          } @else {
+            —
+          }
+        </dd>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="load-title">
+      <h2 class="panel-title" id="load-title"><mat-icon>inventory_2</mat-icon>Load</h2>
+      <dl class="facts">
+        <dt>Load</dt>
+        <dd>
+          @if (load(); as l) {
+            <a [routerLink]="['/loads', l.id]">{{ l.reference }}</a>
+          } @else {
+            <span class="muted">{{ i.loadId ? 'Deleted load' : 'Manual entry' }}</span>
+          }
+        </dd>
+        <dt>Loading</dt>
+        <dd>
+          {{ i.loadingPlace }}
+          @if (i.loadingDate) {
+            <span class="muted">&nbsp;· {{ i.loadingDate | date: 'd MMM y' }}</span>
+          }
+        </dd>
+        <dt>Unloading</dt>
+        <dd>
+          {{ i.unloadingPlace }}
+          @if (i.unloadingDate) {
+            <span class="muted">&nbsp;· {{ i.unloadingDate | date: 'd MMM y' }}</span>
+          }
+        </dd>
+        <dt>Cargo</dt>
+        <dd>{{ i.cargo || '—' }}</dd>
+        <dt>Weight</dt>
+        <dd>{{ i.weightKg !== null ? (i.weightKg | number) + ' kg' : '—' }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="amount-title">
+      <h2 class="panel-title" id="amount-title"><mat-icon>euro</mat-icon>Amount</h2>
+      <dl class="totals">
+        <dt>Without VAT</dt>
+        <dd>€ {{ totals().net | number: '1.2-2' }}</dd>
+        <dt>VAT {{ i.vatPercent }}%</dt>
+        <dd>€ {{ totals().vat | number: '1.2-2' }}</dd>
+        <dt class="total">Total</dt>
+        <dd class="total">€ {{ totals().total | number: '1.2-2' }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel wide" aria-labelledby="description-title">
+      <h2 class="panel-title" id="description-title"><mat-icon>notes</mat-icon>Description</h2>
+      @if (i.description) {
+        <p class="description">{{ i.description }}</p>
+      } @else {
+        <p class="muted">No additional information.</p>
+      }
+    </section>
+  </div>
+}

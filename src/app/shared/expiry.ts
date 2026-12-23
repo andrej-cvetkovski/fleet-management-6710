@@ -26,6 +26,12 @@ export function isoInDays(days: number, now = new Date()): string {
   return toIsoDate(d);
 }
 
+/** "2026-12-23" + 30 -> "2027-01-22". Calendar days, unaffected by time zones and daylight saving. */
+export function addDays(dateIso: string, days: number): string {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 /** Whole calendar days from today until the date (negative when it has passed). */
 export function daysUntil(dateIso: string, now = new Date()): number {
   const [y, m, d] = dateIso.split('-').map(Number);

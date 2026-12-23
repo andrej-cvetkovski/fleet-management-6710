@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { AuthService } from '../../../core/auth/auth.service';
 import { PageState } from '../../../shared/page-state/page-state';
 import { OIL_CHANGE_INTERVAL_KM, OIL_DUE_SOON_KM, OIL_STATUS_LABELS, OilInfo, OilStatus, byUrgency, oilInfo } from '../oil';
 import { RepairDialog, RepairDialogData } from '../repair-dialog/repair-dialog';
@@ -30,6 +31,8 @@ export class OilChanges {
   private readonly snackBar = inject(MatSnackBar);
   protected readonly vehicles = inject(VehiclesStore);
   protected readonly repairs = inject(RepairsStore);
+  /** Maintenance and admins log oil changes. */
+  protected readonly canEdit = inject(AuthService).canEditVehicles;
 
   protected readonly interval = OIL_CHANGE_INTERVAL_KM;
   protected readonly dueSoon = OIL_DUE_SOON_KM;

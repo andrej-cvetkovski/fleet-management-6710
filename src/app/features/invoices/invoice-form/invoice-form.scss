@@ -1,0 +1,109 @@
+.plate {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+/* A vehicle select (or a typed plate) with the "Temporary" switch next to it. */
+.vehicle-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  mat-form-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .temp-button {
+    flex: none;
+    margin-top: 10px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .vehicle-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+
+    .temp-button {
+      margin: 0 0 16px;
+      align-self: flex-start;
+    }
+  }
+}
+
+.mode-toggle {
+  margin-bottom: 16px;
+}
+
+.load-picker {
+  width: 100%;
+}
+
+.details {
+  margin-top: 8px;
+}
+
+/* Copied from the load: shown, but clearly not editable. */
+.details.locked {
+  --mat-form-field-outlined-outline-color: var(--mat-sys-outline-variant);
+
+  input {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff1d6;
+  color: #8a5300;
+  font-size: 14px;
+
+  mat-icon {
+    flex: none;
+  }
+}
+
+.vat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin-bottom: 20px;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  column-gap: 32px;
+  row-gap: 4px;
+  margin: 0 0 20px;
+  font-variant-numeric: tabular-nums;
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+  }
+
+  .total {
+    padding-top: 6px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+    font-weight: 600;
+    font-size: 1.1em;
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+.description {
+  width: 100%;
+}

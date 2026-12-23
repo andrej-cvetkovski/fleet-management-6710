@@ -1,8 +1,16 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { AuthError, User } from '@supabase/supabase-js';
+import { setRememberMe } from '../supabase/session-storage';
 import { SUPABASE } from '../supabase/supabase';
 
-export type StaffRole = 'dispatcher' | 'accountant' | 'admin';
+export type StaffRole = 'dispatcher' | 'accountant' | 'admin' | 'maintenance';
+
+export const ROLE_LABELS: Record<StaffRole, string> = {
+  dispatcher: 'Dispatcher',
+  accountant: 'Accountant',
+  admin: 'Admin',
+  maintenance: 'Maintenance',
+};
 
 export interface StaffUser {
   id: string;
@@ -31,10 +39,11 @@ export class AuthService {
   readonly user = this._user.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
   /** Dispatchers and admins add and update loads; everyone else (the accountant) only views them. The database enforces the same rule. */
-  readonly canEditLoads = computed(() => {
-    const role = this._user()?.role;
-    return role === 'dispatcher' || role === 'admin';
-  });
+  readonly canEditLoads = computed(() => this.hasRole('dispatcher', 'admin'));
+  /** Maintenance and admins add, edit and delete vehicles, repairs and document expiry dates; everyone else views them. */
+  readonly canEditVehicles = computed(() => this.hasRole('maintenance', 'admin'));
+  /** Only the accountant and admins see invoices. */
+  readonly canUseInvoices = computed(() => this.hasRole('accountant', 'admin'));
   readonly initials = computed(() =>
     (this._user()?.name ?? '')
       .split(' ')
@@ -44,6 +53,11 @@ export class AuthService {
       .toUpperCase(),
   );
 
+  private hasRole(...roles: StaffRole[]): boolean {
+    const role = this._user()?.role;
+    return !!role && roles.includes(role);
+  }
+
   /** Resolves once the saved session (if any) has been restored. The route guards wait for it. */
   readonly ready: Promise<void>;
 
@@ -52,7 +66,9 @@ export class AuthService {
     this.ready = this.restore();
   }
 
-  async signIn(email: string, password: string): Promise<StaffUser> {
+  /** remember: keep the login after the browser is closed ("Remember me" on the login page). */
+  async signIn(email: string, password: string, remember = false): Promise<StaffUser> {
+    setRememberMe(remember);
     const db = await this.supabase();
     const { data, error } = await db.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     if (error) throw new Error(signInMessage(error));

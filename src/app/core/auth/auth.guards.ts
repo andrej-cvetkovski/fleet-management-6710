@@ -26,3 +26,21 @@ export const dispatcherGuard: CanActivateFn = async () => {
   if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
   return auth.canEditLoads() ? true : router.createUrlTree(['/loads']);
 };
+
+/** Pages for changing vehicles and repairs: maintenance and admins. Others are sent to the (read-only) vehicle list. */
+export const vehicleEditorGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.ready;
+  if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
+  return auth.canEditVehicles() ? true : router.createUrlTree(['/vehicles']);
+};
+
+/** Invoices: the accountant and admins only. */
+export const invoicesGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.ready;
+  if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
+  return auth.canUseInvoices() ? true : router.createUrlTree(['/dashboard']);
+};

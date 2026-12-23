@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, effect, inject, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,13 +9,15 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { map } from 'rxjs';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, ROLE_LABELS } from '../../core/auth/auth.service';
 import { UpdateReminders } from '../../features/loads/update-reminders';
 
 interface NavItem {
   path: string;
   label: string;
   icon: string;
+  /** Shown only to staff with this permission. */
+  only?: 'canUseInvoices';
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -26,6 +28,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { path: '/drivers', label: 'Drivers', icon: 'badge' },
   { path: '/compliance', label: 'Compliance', icon: 'verified_user' },
   { path: '/clients', label: 'Clients', icon: 'apartment' },
+  { path: '/invoices', label: 'Invoices', icon: 'receipt_long', only: 'canUseInvoices' },
 ];
 
 @Component({
@@ -48,7 +51,8 @@ export class Shell {
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
   protected readonly reminders = inject(UpdateReminders);
-  protected readonly nav = NAV_ITEMS;
+  protected readonly nav = computed(() => NAV_ITEMS.filter((item) => !item.only || this.auth[item.only]()));
+  protected readonly roleLabels = ROLE_LABELS;
 
   private readonly sidenav = viewChild.required(MatSidenav);
 

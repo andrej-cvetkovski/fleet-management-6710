@@ -1,0 +1,319 @@
+<a class="back-link" [routerLink]="isEdit() ? ['/invoices', id()] : '/invoices'">
+  <mat-icon>arrow_back</mat-icon>{{ isEdit() ? 'Back to invoice' : 'Invoices' }}
+</a>
+
+@if (loading()) {
+  <section class="panel"><app-page-state kind="loading" title="Loading…" /></section>
+} @else if (isEdit() && !existing()) {
+  <section class="panel">
+    <app-page-state icon="search_off" title="Invoice not found" message="It may have been deleted, or the link is wrong.">
+      <a mat-stroked-button routerLink="/invoices">Back to invoices</a>
+    </app-page-state>
+  </section>
+} @else {
+  <header class="page-header">
+    <div>
+      <h1>{{ isEdit() ? 'Edit invoice ' + existing()!.number : 'New invoice' }}</h1>
+      <p>Fields marked * are required. The client, truck and trailer come from the lists already in the system.</p>
+    </div>
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="narrow-form">
+    <!-- Invoice -->
+    <section class="panel form-section" aria-labelledby="invoice-title">
+      <h2 class="panel-title" id="invoice-title"><mat-icon>receipt_long</mat-icon>Invoice</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline" class="span-2">
+          <mat-label>Client</mat-label>
+          <mat-icon matPrefix>apartment</mat-icon>
+          <input
+            matInput
+            formControlName="client"
+            [matAutocomplete]="clientAuto"
+            (input)="clientQuery.set($any($event.target).value)"
+            (focus)="$any($event.target).select()"
+            required
+            autocomplete="off"
+            placeholder="Start typing the name or VAT number"
+          />
+          <mat-autocomplete #clientAuto="matAutocomplete" [displayWith]="clientName" autoActiveFirstOption>
+            @for (c of clientOptions(); track c.id) {
+              <mat-option [value]="c">
+                {{ c.name }}
+                @if (c.vatNumber) {
+                  <span class="muted small"> · {{ c.vatNumber }}</span>
+                }
+              </mat-option>
+            } @empty {
+              <mat-option disabled>No client matches. Add new clients on the Clients page.</mat-option>
+            }
+          </mat-autocomplete>
+          @if (form.controls.client.hasError('required')) {
+            <mat-error>Pick the client.</mat-error>
+          } @else if (form.controls.client.hasError('pickedFromList')) {
+            <mat-error>Pick a client from the suggestions.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Invoice number</mat-label>
+          <input matInput formControlName="number" required autocomplete="off" spellcheck="false" />
+          <mat-hint>Any format: letters, digits, dashes, slashes…</mat-hint>
+          @if (form.controls.number.hasError('required')) {
+            <mat-error>Enter the invoice number.</mat-error>
+          } @else if (form.controls.number.hasError('maxlength')) {
+            <mat-error>At most 100 characters.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Date of invoice</mat-label>
+          <input matInput type="date" formControlName="issueDate" required />
+          @if (form.controls.issueDate.hasError('required')) {
+            <mat-error>Enter the date.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Payment days</mat-label>
+          <input matInput type="number" formControlName="paymentDays" required min="0" max="365" step="1" inputmode="numeric" placeholder="30" />
+          @if (form.controls.paymentDays.hasError('required')) {
+            <mat-error>Enter the payment days, e.g. 30.</mat-error>
+          } @else if (form.controls.paymentDays.invalid) {
+            <mat-error>Whole days, from 0 to 365.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Planned payment date</mat-label>
+          <mat-icon matPrefix>event</mat-icon>
+          <input matInput readonly tabindex="-1" [value]="due() ? (due() | date: 'EEE d MMM y') : ''" aria-describedby="due-hint" />
+          <mat-hint id="due-hint">Date of invoice + payment days.</mat-hint>
+        </mat-form-field>
+      </div>
+    </section>
+
+    <!-- Truck and trailer -->
+    <section class="panel form-section" aria-labelledby="truck-title">
+      <h2 class="panel-title" id="truck-title"><mat-icon>local_shipping</mat-icon>Truck and trailer</h2>
+      <div class="form-grid">
+        <div class="vehicle-field">
+          @if (!tractorTemp()) {
+            <mat-form-field appearance="outline">
+              <mat-label>Truck</mat-label>
+              <mat-select id="tractor-select" formControlName="tractorId" required>
+                @for (t of tractorOptions(); track t.id) {
+                  <mat-option [value]="t.id">
+                    <span class="plate">{{ t.plate }}</span>
+                    @if (t.detail) {
+                      <span class="muted small"> · {{ t.detail }}</span>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+              @if (form.controls.tractorId.hasError('required')) {
+                <mat-error>Pick the truck, or use a temporary one.</mat-error>
+              }
+            </mat-form-field>
+            <button mat-stroked-button type="button" class="temp-button" (click)="setTemporary('tractor', true)">
+              <mat-icon>edit</mat-icon>Temporary truck
+            </button>
+          } @else {
+            <mat-form-field appearance="outline">
+              <mat-label>Truck plate (temporary)</mat-label>
+              <input id="tractor-plate" matInput formControlName="tractorPlate" required autocomplete="off" class="plate" placeholder="SK 1234 AB" />
+              <mat-hint>A truck that isn't in our vehicle list.</mat-hint>
+              @if (form.controls.tractorPlate.hasError('required')) {
+                <mat-error>Type the plate.</mat-error>
+              }
+            </mat-form-field>
+            <button mat-stroked-button type="button" class="temp-button" (click)="setTemporary('tractor', false)">
+              <mat-icon>list</mat-icon>From our list
+            </button>
+          }
+        </div>
+
+        <div class="vehicle-field">
+          @if (!trailerTemp()) {
+            <mat-form-field appearance="outline">
+              <mat-label>Trailer</mat-label>
+              <mat-select id="trailer-select" formControlName="trailerId">
+                <mat-option value="">None</mat-option>
+                @for (t of trailerOptions(); track t.id) {
+                  <mat-option [value]="t.id">
+                    <span class="plate">{{ t.plate }}</span>
+                    @if (t.detail) {
+                      <span class="muted small"> · {{ t.detail }}</span>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <button mat-stroked-button type="button" class="temp-button" (click)="setTemporary('trailer', true)">
+              <mat-icon>edit</mat-icon>Temporary trailer
+            </button>
+          } @else {
+            <mat-form-field appearance="outline">
+              <mat-label>Trailer plate (temporary)</mat-label>
+              <input id="trailer-plate" matInput formControlName="trailerPlate" autocomplete="off" class="plate" placeholder="SK 1234 AB" />
+              <mat-hint>A trailer that isn't in our vehicle list.</mat-hint>
+            </mat-form-field>
+            <button mat-stroked-button type="button" class="temp-button" (click)="setTemporary('trailer', false)">
+              <mat-icon>list</mat-icon>From our list
+            </button>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Load -->
+    <section class="panel form-section" aria-labelledby="load-title">
+      <h2 class="panel-title" id="load-title"><mat-icon>inventory_2</mat-icon>Load</h2>
+      <mat-button-toggle-group
+        [value]="mode()"
+        (change)="setMode($event.value)"
+        aria-labelledby="load-title"
+        hideSingleSelectionIndicator
+        class="mode-toggle"
+      >
+        <mat-button-toggle value="load">From the loads list</mat-button-toggle>
+        <mat-button-toggle value="manual">Manual entry</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      @if (fromLoad()) {
+        <mat-form-field appearance="outline" class="load-picker">
+          <mat-label>Load number</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input
+            matInput
+            formControlName="load"
+            [matAutocomplete]="loadAuto"
+            (input)="loadQuery.set($any($event.target).value)"
+            (focus)="$any($event.target).select()"
+            required
+            autocomplete="off"
+            placeholder="L-26-0410, client or city"
+          />
+          <mat-autocomplete #loadAuto="matAutocomplete" [displayWith]="loadReference" (optionSelected)="loadPicked($event)" autoActiveFirstOption>
+            @for (o of loadOptions(); track o.load.id) {
+              <mat-option [value]="o.load">
+                <strong>{{ o.load.reference }}</strong>
+                <span class="muted small"> · {{ o.route }} · {{ o.client }} · {{ phaseLabels[o.load.phase] }}</span>
+              </mat-option>
+            } @empty {
+              <mat-option disabled>No load matches. Use manual entry for a load that isn't in the system.</mat-option>
+            }
+          </mat-autocomplete>
+          <mat-hint>Fills in the details below, and the client, truck and amount if they are empty.</mat-hint>
+          @if (form.controls.load.hasError('required')) {
+            <mat-error>Pick the load, or switch to manual entry.</mat-error>
+          } @else if (form.controls.load.hasError('pickedFromList')) {
+            <mat-error>Pick a load from the suggestions.</mat-error>
+          }
+        </mat-form-field>
+        @if (loadWarning(); as w) {
+          <p class="warning" role="status"><mat-icon>warning</mat-icon>{{ w }}</p>
+        }
+      }
+
+      @if (!fromLoad() || pickedLoad()) {
+        <div class="form-grid details" [class.locked]="fromLoad()">
+          <mat-form-field appearance="outline">
+            <mat-label>Loading place</mat-label>
+            <input matInput formControlName="loadingPlace" [readonly]="fromLoad()" required placeholder="Address, Skopje, MK" />
+            @if (form.controls.loadingPlace.hasError('required')) {
+              <mat-error>Enter the loading place.</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Loading date</mat-label>
+            <input matInput type="date" formControlName="loadingDate" [readonly]="fromLoad()" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Unloading place</mat-label>
+            <input matInput formControlName="unloadingPlace" [readonly]="fromLoad()" required placeholder="Address, Munich, DE" />
+            @if (form.controls.unloadingPlace.hasError('required')) {
+              <mat-error>Enter the unloading place.</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Unloading date</mat-label>
+            <input matInput type="date" formControlName="unloadingDate" [readonly]="fromLoad()" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Cargo</mat-label>
+            <input matInput formControlName="cargo" [readonly]="fromLoad()" placeholder="e.g. Furniture, 33 pallets" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Weight (kg)</mat-label>
+            <input matInput type="number" formControlName="weightKg" [readonly]="fromLoad()" min="0" max="60000" inputmode="numeric" />
+            @if (form.controls.weightKg.invalid) {
+              <mat-error>Between 0 and 60,000 kg.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        @if (fromLoad()) {
+          <p class="muted small">Copied from the load. To change them, switch to manual entry.</p>
+        }
+      }
+    </section>
+
+    <!-- Amount -->
+    <section class="panel form-section" aria-labelledby="amount-title">
+      <h2 class="panel-title" id="amount-title"><mat-icon>euro</mat-icon>Amount</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Amount without VAT (EUR)</mat-label>
+          <input matInput type="number" formControlName="amountEur" required min="0" step="0.01" inputmode="decimal" />
+          @if (form.controls.amountEur.hasError('required')) {
+            <mat-error>Enter the amount.</mat-error>
+          } @else if (form.controls.amountEur.invalid) {
+            <mat-error>Can't be negative.</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="vat">
+          <span class="toggle-label" id="vat-label">VAT</span>
+          <mat-button-toggle-group formControlName="vatPercent" aria-labelledby="vat-label" hideSingleSelectionIndicator>
+            @for (rate of vatRates; track rate) {
+              <mat-button-toggle [value]="rate">{{ rate }}%</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+        </div>
+      </div>
+
+      <dl class="totals" aria-live="polite">
+        <dt>Without VAT</dt>
+        <dd>€ {{ totals().net | number: '1.2-2' }}</dd>
+        <dt>VAT {{ value().vatPercent }}%</dt>
+        <dd>€ {{ totals().vat | number: '1.2-2' }}</dd>
+        <dt class="total">Total</dt>
+        <dd class="total">€ {{ totals().total | number: '1.2-2' }}</dd>
+      </dl>
+
+      <mat-form-field appearance="outline" class="description">
+        <mat-label>Description</mat-label>
+        <textarea matInput formControlName="description" rows="3" placeholder="Any additional information for this invoice"></textarea>
+        <mat-hint align="end">{{ value().description?.length ?? 0 }} / 1000</mat-hint>
+        @if (form.controls.description.invalid) {
+          <mat-error>At most 1,000 characters.</mat-error>
+        }
+      </mat-form-field>
+    </section>
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="form-actions">
+      <a mat-button [routerLink]="isEdit() ? ['/invoices', id()] : '/invoices'">Cancel</a>
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="20" aria-label="Saving" />
+        } @else {
+          {{ isEdit() ? 'Save changes' : 'Create invoice' }}
+        }
+      </button>
+    </div>
+  </form>
+}

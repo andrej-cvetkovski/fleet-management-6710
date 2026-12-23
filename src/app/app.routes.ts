@@ -1,10 +1,10 @@
 import { Routes } from '@angular/router';
-import { authGuard, dispatcherGuard, guestGuard } from './core/auth/auth.guards';
+import { authGuard, dispatcherGuard, guestGuard, invoicesGuard, vehicleEditorGuard } from './core/auth/auth.guards';
 
-const comingSoon = () => import('./shared/coming-soon/coming-soon').then((m) => m.ComingSoon);
 const clientForm = () => import('./features/clients/client-form/client-form').then((m) => m.ClientForm);
 const vehicleForm = () => import('./features/vehicles/vehicle-form/vehicle-form').then((m) => m.VehicleForm);
 const loadForm = () => import('./features/loads/load-form/load-form').then((m) => m.LoadForm);
+const invoiceForm = () => import('./features/invoices/invoice-form/invoice-form').then((m) => m.InvoiceForm);
 const driverForm = () => import('./features/drivers/driver-form/driver-form').then((m) => m.DriverForm);
 
 export const routes: Routes = [
@@ -47,19 +47,19 @@ export const routes: Routes = [
       },
       { path: 'loads/:id/edit', title: 'Edit load · Fleet Management', canActivate: [dispatcherGuard], loadComponent: loadForm },
 
-      // Vehicles
+      // Vehicles: everyone can view; maintenance and admins add, edit, delete and log repairs.
       {
         path: 'vehicles',
         title: 'Vehicles · Fleet Management',
         loadComponent: () => import('./features/vehicles/vehicle-list/vehicle-list').then((m) => m.VehicleList),
       },
-      { path: 'vehicles/new', title: 'Add vehicle · Fleet Management', loadComponent: vehicleForm },
+      { path: 'vehicles/new', title: 'Add vehicle · Fleet Management', canActivate: [vehicleEditorGuard], loadComponent: vehicleForm },
       {
         path: 'vehicles/:id',
         title: 'Vehicle · Fleet Management',
         loadComponent: () => import('./features/vehicles/vehicle-detail/vehicle-detail').then((m) => m.VehicleDetail),
       },
-      { path: 'vehicles/:id/edit', title: 'Edit vehicle · Fleet Management', loadComponent: vehicleForm },
+      { path: 'vehicles/:id/edit', title: 'Edit vehicle · Fleet Management', canActivate: [vehicleEditorGuard], loadComponent: vehicleForm },
       {
         path: 'oil-changes',
         title: 'Oil changes · Fleet Management',
@@ -80,12 +80,28 @@ export const routes: Routes = [
       },
       { path: 'drivers/:id/edit', title: 'Edit driver · Fleet Management', loadComponent: driverForm },
 
+      // Compliance: everyone can view; maintenance and admins renew documents.
       {
         path: 'compliance',
         title: 'Compliance · Fleet Management',
-        loadComponent: comingSoon,
-        data: { heading: 'Compliance', icon: 'verified_user', description: 'Every expiring document across the fleet on one screen.' },
+        loadComponent: () => import('./features/compliance/compliance').then((m) => m.Compliance),
       },
+
+      // Invoices: the accountant and admins only.
+      {
+        path: 'invoices',
+        title: 'Invoices · Fleet Management',
+        canActivate: [invoicesGuard],
+        loadComponent: () => import('./features/invoices/invoice-list/invoice-list').then((m) => m.InvoiceList),
+      },
+      { path: 'invoices/new', title: 'New invoice · Fleet Management', canActivate: [invoicesGuard], loadComponent: invoiceForm },
+      {
+        path: 'invoices/:id',
+        title: 'Invoice · Fleet Management',
+        canActivate: [invoicesGuard],
+        loadComponent: () => import('./features/invoices/invoice-detail/invoice-detail').then((m) => m.InvoiceDetail),
+      },
+      { path: 'invoices/:id/edit', title: 'Edit invoice · Fleet Management', canActivate: [invoicesGuard], loadComponent: invoiceForm },
 
       // Clients
       {

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MemoryBackend, TABLE_BACKEND, provideMemoryBackend } from '../../shared/data-table';
-import { VehicleInput, Vehicle, normalizePlate, worstDocument } from './vehicle.model';
+import { VehicleInput, Vehicle, normalizePlate, vehicleDocuments, worstDocument } from './vehicle.model';
 import { RepairsStore, VehiclesStore } from './vehicles.store';
 import { seedVehicles } from './vehicles.seed';
 
@@ -18,8 +18,13 @@ const blankTrailer: VehicleInput = {
   trailerKind: 'mega',
   tractorId: 'v-t01',
   registrationExpiry: '',
-  cmrExpiry: null,
+  cmrExpiry: '2030-01-01',
   extinguisherExpiry: '2030-01-01',
+  // Truck-only documents: dropped for a trailer.
+  licenseKind: 'international',
+  licenseExpiry: '2030-01-01',
+  tachographDate: '2026-01-01',
+  tachographExpiry: '2028-01-01',
 };
 
 /** Like the database's unique index: a tractor pulls at most one trailer, checked on every write. */
@@ -71,6 +76,34 @@ describe('VehiclesStore', () => {
     expect(v.odometerKm).toBeNull();
     expect(v.subcontractor).toBe('');
     expect(v.registrationExpiry).toBeNull();
+    expect(v.extinguisherExpiry).toBe('2030-01-01');
+    expect([v.cmrExpiry, v.licenseKind, v.licenseExpiry, v.tachographDate, v.tachographExpiry]).toEqual([null, null, null, null, null]);
+  });
+
+  it('lists five documents for a truck and two for a trailer', () => {
+    const truck = vehicleDocuments(store.byId('v-t01')!).map((d) => d.kind);
+    const trailer = vehicleDocuments(store.byId('v-r01')!).map((d) => d.kind);
+    expect(truck).toEqual(['registration', 'cmr', 'license', 'tachograph', 'extinguisher']);
+    expect(trailer).toEqual(['registration', 'extinguisher']);
+    expect(vehicleDocuments(store.byId('v-t01')!).find((d) => d.kind === 'license')?.label).toBe('International license');
+  });
+
+  it('renews the tachograph with the date it was done, and keeps the next one after it', async () => {
+    const saved = await store.setExpiry('v-t01', 'tachograph', '2028-12-20', '2026-12-20');
+    expect([saved.tachographDate, saved.tachographExpiry]).toEqual(['2026-12-20', '2028-12-20']);
+    await expect(store.setExpiry('v-t01', 'tachograph', '2026-12-01', '2026-12-20')).rejects.toThrow('after the last one');
+  });
+
+  it('tracks no documents for subcontractor vehicles, and drops their dates on save', async () => {
+    expect(vehicleDocuments(store.byId('v-t12')!)).toEqual([]);
+    expect(worstDocument(store.byId('v-t12')!)).toBeUndefined();
+    const v = await store.create({ ...blankTrailer, plate: 'SK 1 SUB', vin: '', tractorId: null, ownership: 'subcontractor', subcontractor: 'Hired DOO', registrationExpiry: '2030-01-01' });
+    expect([v.registrationExpiry, v.extinguisherExpiry]).toEqual([null, null]);
+    await expect(store.setExpiry(v.id, 'registration', '2030-01-01')).rejects.toThrow('subcontractor');
+  });
+
+  it("refuses truck-only documents on a trailer", async () => {
+    await expect(store.setExpiry('v-r01', 'cmr', '2030-01-01')).rejects.toThrow("Trailers don't");
   });
 
   it('uncouples the previous trailer when another trailer is coupled to the same tractor', async () => {
@@ -94,6 +127,23 @@ describe('VehiclesStore', () => {
     expect(strict.byId(created.id)?.tractorId).toBeNull();
   });
 
+  it('renews one document without touching the others', async () => {
+    const before = store.byId('v-t02')!;
+    const saved = await store.setExpiry('v-t02', 'cmr', '2027-12-31');
+    expect(saved.cmrExpiry).toBe('2027-12-31');
+    expect(saved.registrationExpiry).toBe(before.registrationExpiry);
+    expect(saved.extinguisherExpiry).toBe(before.extinguisherExpiry);
+    expect(store.byId('v-t02')?.cmrExpiry).toBe('2027-12-31');
+    await expect(store.setExpiry('v-t02', 'cmr', '31.12.2027')).rejects.toThrow('valid date');
+  });
+
+  it('deletes a tractor and uncouples its trailer', async () => {
+    expect(store.trailerOf('v-t01')?.id).toBe('v-r01');
+    await store.remove('v-t01');
+    expect(store.byId('v-t01')).toBeUndefined();
+    expect(store.byId('v-r01')?.tractorId).toBeNull();
+  });
+
   it('refuses a plate that is already registered, however it is typed', async () => {
     await expect(store.create({ ...blankTrailer, plate: 'sk4821ab', vin: '' })).rejects.toThrow(
       'already registered',
@@ -108,10 +158,18 @@ describe('VehiclesStore', () => {
 
   it('picks the most urgent document', () => {
     const now = new Date(2026, 11, 17);
-    const v = { registrationExpiry: '2027-06-01', cmrExpiry: '2026-12-20', extinguisherExpiry: '2026-12-10' } as Vehicle;
-    expect(worstDocument(v, now).kind).toBe('extinguisher');
-    expect(worstDocument({ ...v, extinguisherExpiry: null }, now).kind).toBe('cmr');
-    expect(worstDocument({ ...v, extinguisherExpiry: null, cmrExpiry: '2027-03-01' }, now).status).toBe('missing');
+    const v = {
+      type: 'tractor',
+      ownership: 'own',
+      registrationExpiry: '2027-06-01',
+      cmrExpiry: '2026-12-20',
+      extinguisherExpiry: '2026-12-10',
+      licenseExpiry: '2028-01-01',
+      tachographExpiry: '2028-01-01',
+    } as Vehicle;
+    expect(worstDocument(v, now)?.kind).toBe('extinguisher');
+    expect(worstDocument({ ...v, extinguisherExpiry: null }, now)?.kind).toBe('cmr');
+    expect(worstDocument({ ...v, extinguisherExpiry: null, cmrExpiry: '2027-03-01' }, now)?.status).toBe('missing');
   });
 });
 

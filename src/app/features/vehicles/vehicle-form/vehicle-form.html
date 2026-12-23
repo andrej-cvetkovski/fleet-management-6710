@@ -125,24 +125,67 @@
       </div>
     </section>
 
-    <section class="panel form-section" aria-labelledby="docs-title">
-      <h2 class="panel-title" id="docs-title"><mat-icon>verified_user</mat-icon>Document expiry dates</h2>
-      <div class="form-grid three">
-        <mat-form-field appearance="outline">
-          <mat-label>Registration</mat-label>
-          <input matInput type="date" formControlName="registrationExpiry" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>CMR insurance</mat-label>
-          <input matInput type="date" formControlName="cmrExpiry" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Fire extinguisher</mat-label>
-          <input matInput type="date" formControlName="extinguisherExpiry" />
-        </mat-form-field>
-      </div>
-      <p class="muted small">Leave a date empty if you don't have it yet. The vehicle will show "No date".</p>
-    </section>
+    @if (ownership() === 'own') {
+      <section class="panel form-section" aria-labelledby="docs-title">
+        <h2 class="panel-title" id="docs-title"><mat-icon>verified_user</mat-icon>Document expiry dates</h2>
+        <div class="form-grid three">
+          <mat-form-field appearance="outline">
+            <mat-label>Registration</mat-label>
+            <input matInput type="date" formControlName="registrationExpiry" />
+          </mat-form-field>
+          @if (type() === 'tractor') {
+            <mat-form-field appearance="outline">
+              <mat-label>CMR insurance</mat-label>
+              <input matInput type="date" formControlName="cmrExpiry" />
+            </mat-form-field>
+          }
+          <mat-form-field appearance="outline">
+            <mat-label>Fire extinguisher</mat-label>
+            <input matInput type="date" formControlName="extinguisherExpiry" />
+          </mat-form-field>
+        </div>
+
+        @if (type() === 'tractor') {
+          <h3 class="sub-title">Transport license</h3>
+          <div class="form-grid three">
+            <mat-form-field appearance="outline">
+              <mat-label>License type</mat-label>
+              <mat-select formControlName="licenseKind">
+                <mat-option [value]="null">Not entered</mat-option>
+                @for (kind of licenseKinds; track kind[0]) {
+                  <mat-option [value]="kind[0]">{{ kind[1] }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>License expires</mat-label>
+              <input matInput type="date" formControlName="licenseExpiry" />
+            </mat-form-field>
+          </div>
+
+          <h3 class="sub-title">Tachograph</h3>
+          <div class="form-grid three">
+            <mat-form-field appearance="outline">
+              <mat-label>Last inspection</mat-label>
+              <input matInput type="date" formControlName="tachographDate" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Next inspection due</mat-label>
+              <input matInput type="date" formControlName="tachographExpiry" />
+              <mat-hint>Filled in as 2 years after the last one; change it if needed.</mat-hint>
+            </mat-form-field>
+          </div>
+        } @else {
+          <p class="muted small">CMR insurance, the transport license and the tachograph are tracked on trucks only.</p>
+        }
+        <p class="muted small">Leave a date empty if you don't have it yet. The vehicle will show "No date".</p>
+      </section>
+    } @else {
+      <section class="panel form-section" aria-labelledby="docs-title">
+        <h2 class="panel-title" id="docs-title"><mat-icon>verified_user</mat-icon>Documents</h2>
+        <p class="muted small">Documents and expiry dates are not tracked for subcontractor vehicles.</p>
+      </section>
+    }
 
     @if (error(); as message) {
       <div class="form-error" role="alert"><mat-icon>error</mat-icon>{{ message }}</div>

@@ -1,0 +1,120 @@
+<header class="page-header">
+  <div>
+    <h1>Compliance</h1>
+    <p>The company's licenses and every vehicle document in one list, most urgent first. A document is due when it expires within 30 days.</p>
+  </div>
+</header>
+
+<section class="panel">
+  @if (loading()) {
+    <app-page-state kind="loading" title="Loading documents…" />
+  } @else if (store.status() === 'error') {
+    <app-page-state kind="error" icon="error" title="Documents could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  } @else if (total() === 0) {
+    <app-page-state icon="verified_user" title="No vehicles yet" message="Documents show up here once vehicles are added." />
+  } @else {
+    <div class="filters">
+      <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+        <mat-label>Search</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Plate, make, document, company…" />
+        @if (query()) {
+          <button mat-icon-button matSuffix (click)="query.set('')" aria-label="Clear search"><mat-icon>close</mat-icon></button>
+        }
+      </mat-form-field>
+
+      <mat-button-toggle-group
+        [value]="documentFilter()"
+        (change)="documentFilter.set($event.value)"
+        aria-label="Show documents"
+        hideSingleSelectionIndicator
+        class="document-filter"
+      >
+        <mat-button-toggle value="all">All <span class="n">{{ counts().all }}</span></mat-button-toggle>
+        @for (f of documentFilters; track f.value) {
+          <mat-button-toggle [value]="f.value">{{ f.label }} <span class="n">{{ counts()[f.value] }}</span></mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+
+      <mat-button-toggle-group
+        [value]="statusFilter()"
+        (change)="statusFilter.set($event.value)"
+        aria-label="Show by status"
+        hideSingleSelectionIndicator
+        class="status-filter"
+      >
+        <mat-button-toggle value="all">Any status <span class="n">{{ statusCounts().all }}</span></mat-button-toggle>
+        <mat-button-toggle value="expired" class="expired">
+          <mat-icon>{{ icons.expired }}</mat-icon>Expired <span class="n">{{ statusCounts().expired }}</span>
+        </mat-button-toggle>
+        <mat-button-toggle value="due" class="due">
+          <mat-icon>{{ icons.due }}</mat-icon>Upcoming (30 days) <span class="n">{{ statusCounts().due }}</span>
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
+    <p class="muted count" role="status">{{ filtered().length }} of {{ total() }} documents</p>
+
+    @if (filtered().length === 0) {
+      <app-page-state icon="search_off" title="No documents match" message="Try a different search or document.">
+        <button mat-stroked-button (click)="clearFilters()">Clear filters</button>
+      </app-page-state>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table clickable">
+          <thead>
+            <tr>
+              <th scope="col">Vehicle / company</th>
+              <th scope="col">Document</th>
+              <th scope="col" class="hide-sm">Expires</th>
+              <th scope="col">Status</th>
+              @if (canEdit()) {
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filtered(); track row.key) {
+              <tr (click)="open(row)" [class.company]="row.owner === 'company'">
+                <td>
+                  @if (row.owner === 'vehicle') {
+                    <a class="row-link plate" [routerLink]="['/vehicles', row.vehicle.id]" (click)="$event.stopPropagation()">{{ row.vehicle.plate }}</a>
+                    <div class="muted small">
+                      {{ typeLabels[row.vehicle.type] }}@if (vehicleTitle(row.vehicle)) { · {{ vehicleTitle(row.vehicle) }} }@if (row.vehicle.subcontractor) { · {{ row.vehicle.subcontractor }} }
+                    </div>
+                  } @else {
+                    <span class="company-name"><mat-icon>business</mat-icon>Company</span>
+                  }
+                </td>
+                <td>
+                  {{ row.doc.label }}
+                  @if (row.doc.lastDone !== undefined) {
+                    <div class="muted small">Last done: {{ row.doc.lastDone ? (row.doc.lastDone | date: 'd MMM y') : 'not entered' }}</div>
+                  }
+                </td>
+                <td class="hide-sm">{{ row.doc.date ? (row.doc.date | date: 'd MMM y') : '—' }}</td>
+                <td>
+                  <span class="pill" [class]="row.doc.status"><mat-icon>{{ icons[row.doc.status] }}</mat-icon>{{ statusText(row.doc) }}</span>
+                </td>
+                @if (canEdit()) {
+                  <td class="actions">
+                    <button
+                      mat-stroked-button
+                      (click)="renew(row); $event.stopPropagation()"
+                      [attr.aria-label]="'Renew ' + row.doc.label + (row.owner === 'vehicle' ? ' for ' + row.vehicle.plate : '')"
+                    >
+                      <mat-icon>event_repeat</mat-icon>
+                      Renew
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

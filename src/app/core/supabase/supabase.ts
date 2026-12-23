@@ -1,5 +1,6 @@
 import { InjectionToken } from '@angular/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sessionStore } from './session-storage';
 
 /**
  * Supabase project settings.
@@ -24,7 +25,8 @@ export const SUPABASE = new InjectionToken<SupabaseLoader>('SUPABASE', {
     let client: Promise<SupabaseClient> | undefined;
     return () =>
       (client ??= import('@supabase/supabase-js').then(({ createClient }) =>
-        createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY),
+        // The session goes to localStorage or sessionStorage, following "Remember me".
+        createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { storage: sessionStore } }),
       ));
   },
 });

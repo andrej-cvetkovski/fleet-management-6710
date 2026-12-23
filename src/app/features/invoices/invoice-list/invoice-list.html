@@ -1,0 +1,97 @@
+<header class="page-header">
+  <div>
+    <h1>Invoices</h1>
+    <p>Every invoice issued, newest first.</p>
+  </div>
+  <a mat-flat-button routerLink="/invoices/new">
+    <mat-icon>add</mat-icon>
+    Create invoice
+  </a>
+</header>
+
+<section class="panel">
+  @if (loading()) {
+    <app-page-state kind="loading" title="Loading invoices…" />
+  } @else if (store.status() === 'error') {
+    <app-page-state kind="error" icon="error" title="Invoices could not be loaded" [message]="store.error() ?? ''">
+      <button mat-stroked-button (click)="store.load(true)">Try again</button>
+    </app-page-state>
+  } @else if (store.invoices().length === 0) {
+    <app-page-state icon="receipt_long" title="No invoices yet" message="Create the first invoice for a load.">
+      <a mat-flat-button routerLink="/invoices/new">Create invoice</a>
+    </app-page-state>
+  } @else {
+    <div class="filters">
+      <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+        <mat-label>Search</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input
+          matInput
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+          placeholder="Invoice or load number, client, plate, city…"
+        />
+        @if (query()) {
+          <button mat-icon-button matSuffix (click)="query.set('')" aria-label="Clear search">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+    </div>
+
+    <p class="muted count" role="status">{{ filtered().length }} of {{ store.invoices().length }} invoices</p>
+
+    @if (filtered().length === 0) {
+      <app-page-state icon="search_off" title="No invoices match" message="Try a different search.">
+        <button mat-stroked-button (click)="query.set('')">Clear search</button>
+      </app-page-state>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table clickable">
+          <thead>
+            <tr>
+              <th scope="col">Invoice</th>
+              <th scope="col">Client</th>
+              <th scope="col" class="hide-sm">Date</th>
+              <th scope="col" class="hide-sm">Payment due</th>
+              <th scope="col" class="hide-md">Truck / trailer</th>
+              <th scope="col" class="hide-md">Route</th>
+              <th scope="col" class="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filtered(); track row.invoice.id) {
+              @let i = row.invoice;
+              <tr (click)="open(row)">
+                <td>
+                  <a class="row-link" [routerLink]="['/invoices', i.id]" (click)="$event.stopPropagation()">{{ i.number }}</a>
+                  <div class="muted small">{{ row.loadReference || (i.loadId ? 'Load' : 'Manual entry') }}</div>
+                </td>
+                <td>{{ row.client || '—' }}</td>
+                <td class="hide-sm">{{ i.issueDate | date: 'd MMM y' }}</td>
+                <td class="hide-sm">
+                  {{ i.dueDate | date: 'd MMM y' }}
+                  <div class="muted small">{{ i.paymentDays }} days</div>
+                </td>
+                <td class="hide-md">
+                  <span class="plate">{{ i.tractorPlate }}</span>@if (!i.tractorId) { <span class="muted small">(temp.)</span> }
+                  @if (i.trailerPlate) {
+                    <div class="muted small"><span class="plate">{{ i.trailerPlate }}</span>@if (!i.trailerId) { (temp.) }</div>
+                  }
+                </td>
+                <td class="hide-md">
+                  {{ i.loadingPlace }}
+                  <div class="muted small">→ {{ i.unloadingPlace }}</div>
+                </td>
+                <td class="num amount">
+                  € {{ row.total | number: '1.2-2' }}
+                  <div class="muted small">VAT {{ i.vatPercent }}%</div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

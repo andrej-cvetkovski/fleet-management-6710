@@ -69,6 +69,8 @@
         }
       </mat-form-field>
 
+      <mat-checkbox class="remember" formControlName="remember">Remember me</mat-checkbox>
+
       <button mat-flat-button class="submit" type="submit" [disabled]="submitting()">
         @if (submitting()) {
           <mat-spinner diameter="20" aria-label="Signing in" />

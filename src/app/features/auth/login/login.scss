@@ -98,6 +98,11 @@
   color: var(--mat-sys-on-error-container);
 }
 
+/* Line the box up with the fields' left edge (the checkbox has its own padding). */
+.remember {
+  margin: -4px 0 8px -10px;
+}
+
 .submit {
   height: 48px;
   margin-top: 4px;

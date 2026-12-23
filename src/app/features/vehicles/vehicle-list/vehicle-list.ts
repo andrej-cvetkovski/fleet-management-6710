@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { AuthService } from '../../../core/auth/auth.service';
 import { normalizeForSearch } from '../../../core/data/locations';
 import { ExpiryStatus, expiryText } from '../../../shared/expiry';
 import { PageState } from '../../../shared/page-state/page-state';
@@ -30,7 +31,8 @@ interface VehicleRow {
   kind: string;
   coupled: Vehicle | undefined;
   drivers: string;
-  worst: VehicleDocument;
+  /** Undefined for subcontractor vehicles: their documents aren't tracked. */
+  worst: VehicleDocument | undefined;
   worstText: string;
   searchText: string;
 }
@@ -54,6 +56,8 @@ export class VehicleList {
   private readonly router = inject(Router);
   private readonly driversStore = inject(DriversStore);
   protected readonly store = inject(VehiclesStore);
+  /** Maintenance and admins add and change vehicles. */
+  protected readonly canEdit = inject(AuthService).canEditVehicles;
   protected readonly ownershipLabels = OWNERSHIP_LABELS;
 
   protected readonly query = signal('');
@@ -77,7 +81,7 @@ export class VehicleList {
         coupled,
         drivers,
         worst,
-        worstText: worst.status === 'ok' ? 'OK' : `${worst.label}: ${expiryText(worst.date)}`,
+        worstText: !worst ? 'Not tracked' : worst.status === 'ok' ? 'OK' : `${worst.label}: ${expiryText(worst.date)}`,
         searchText: normalizeForSearch(
           [vehicle.plate, vehicle.plate.replace(/\s/g, ''), vehicle.vin, vehicle.make, vehicle.model, vehicle.subcontractor, coupled?.plate, drivers].join(' '),
         ),
@@ -94,7 +98,7 @@ export class VehicleList {
       (r) =>
         (!type || r.vehicle.type === type) &&
         (!ownership || r.vehicle.ownership === ownership) &&
-        matchesDocs(r.worst.status, docs) &&
+        matchesDocs(r.worst?.status, docs) &&
         words.every((w) => r.searchText.includes(w)),
     );
   });
@@ -105,8 +109,8 @@ export class VehicleList {
     return {
       tractors: rows.filter((r) => r.vehicle.type === 'tractor').length,
       trailers: rows.filter((r) => r.vehicle.type === 'trailer').length,
-      expired: rows.filter((r) => r.worst.status === 'expired').length,
-      due: rows.filter((r) => r.worst.status === 'due').length,
+      expired: rows.filter((r) => r.worst?.status === 'expired').length,
+      due: rows.filter((r) => r.worst?.status === 'due').length,
     };
   });
 
@@ -131,10 +135,11 @@ export class VehicleList {
   }
 }
 
-function matchesDocs(status: ExpiryStatus, filter: DocFilter): boolean {
+function matchesDocs(status: ExpiryStatus | undefined, filter: DocFilter): boolean {
+  if (filter === '') return true;
+  // Subcontractor vehicles have no tracked documents, so no document filter matches them.
+  if (!status) return false;
   switch (filter) {
-    case '':
-      return true;
     case 'action':
       return status === 'expired' || status === 'due';
     case 'ok':

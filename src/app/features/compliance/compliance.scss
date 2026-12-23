@@ -1,0 +1,93 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+
+  .search {
+    flex: 1 1 260px;
+  }
+}
+
+.document-filter {
+  flex-wrap: wrap;
+
+  .n {
+    margin-left: 4px;
+    color: var(--mat-sys-on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.count {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.plate {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  white-space: nowrap;
+}
+
+.pill mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 599.98px) {
+  .hide-sm {
+    display: none;
+  }
+}
+
+/* Company licenses aren't a vehicle: no link, a building icon instead. */
+tr.company {
+  cursor: default;
+}
+
+.company-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+/* Expired / upcoming: the same colours as the status pills, plus an icon. */
+.status-filter {
+  flex-wrap: wrap;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    margin-right: 4px;
+    vertical-align: -4px;
+  }
+
+  .expired mat-icon {
+    color: #a3261c;
+  }
+
+  .due mat-icon {
+    color: #8a5300;
+  }
+
+  .n {
+    margin-left: 4px;
+    color: var(--mat-sys-on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+}

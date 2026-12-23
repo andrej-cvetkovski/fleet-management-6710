@@ -16,7 +16,9 @@
 } @else if (rows().length === 0) {
   <section class="panel">
     <app-page-state icon="oil_barrel" title="No own tractors yet" message="Add a tractor unit to track its oil changes.">
-      <a mat-flat-button routerLink="/vehicles/new">Add vehicle</a>
+      @if (canEdit()) {
+        <a mat-flat-button routerLink="/vehicles/new">Add vehicle</a>
+      }
     </app-page-state>
   </section>
 } @else {
@@ -96,7 +98,9 @@
             <th scope="col" class="num">Odometer now</th>
             <th scope="col" class="num">Next due at</th>
             <th scope="col">Status</th>
-            <th scope="col"><span class="visually-hidden">Actions</span></th>
+            @if (canEdit()) {
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            }
           </tr>
         </thead>
         <tbody>
@@ -115,12 +119,14 @@
                   <mat-icon>{{ icons[r.status] }}</mat-icon>{{ statusText(r) }}
                 </span>
               </td>
-              <td class="actions">
-                <button mat-stroked-button (click)="logOilChange(r)" [attr.aria-label]="'Log oil change for ' + r.vehicle.plate">
-                  <mat-icon>add</mat-icon>
-                  Log oil change
-                </button>
-              </td>
+              @if (canEdit()) {
+                <td class="actions">
+                  <button mat-stroked-button (click)="logOilChange(r)" [attr.aria-label]="'Log oil change for ' + r.vehicle.plate">
+                    <mat-icon>add</mat-icon>
+                    Log oil change
+                  </button>
+                </td>
+              }
             </tr>
           }
         </tbody>

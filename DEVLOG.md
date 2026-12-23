@@ -76,3 +76,30 @@
 - Not done yet: the rest-aware ETA, deleting loads, and correcting a wrong road update (for now, add the right one after it).
 - Tests: 103 pass (AETR rules, status rules, reminders, city search, loads store and seed data).
 - **Later the same day:** admins can now change loads as well as dispatchers (`can_edit_loads()` replaces `is_dispatcher()`, in `0003_admins_edit_loads.sql`); only the accountant is view-only. Viktor Nikolov's role changed from admin to dispatcher, and Andrej Cvetkovski was added as the admin.
+
+## 2026-12-23 (evening): Maintenance role and invoices
+
+- **Maintenance role:** a fourth staff role. Only maintenance and admins can add, edit and delete vehicles, change document expiry dates and log repairs and oil changes; dispatchers and the accountant see the vehicle pages read-only. Enforced in the database (`can_edit_vehicles()` in the row-level security policies on `vehicles` and `repairs`), by route guards on the vehicle forms, and the buttons are hidden. Marko Petrovski (made up) is the maintenance login.
+- **Deleting vehicles:** maintenance and admins can now delete a vehicle. The confirmation says which open load it is on and how many repairs go with it; the database deletes its repairs and clears it from drivers and loads.
+- **Invoices** (`/invoices`, accountant and admins only, `can_use_invoices()`): a searchable list and a create / edit form with client search, invoice number, date, payment days and the planned payment date worked out from them. Truck and trailer come from the vehicle list, with a **Temporary** switch for a hired vehicle's plate. The load is picked by number (copying its route, real departure and unloading dates, cargo and weight) or entered by hand. Amount in EUR with VAT of 0%, 5% or 18%, net / VAT / total, and a description. It warns, without blocking, when the load is already invoiced or not unloaded yet.
+- **Invoice data is a snapshot:** plates and load details are stored on the invoice, so editing or deleting a load or vehicle later doesn't change an issued invoice. The database checks the payment date (date + days), a unique invoice number and the three VAT rates.
+- The account menu now shows your role.
+- **Sample data:** 9 invoices (8 for finished loads, 1 entered by hand with a hired truck). Both seed files now include invoices.
+- **More sample invoices:** 4 more (13 in all) with mixed number formats (`INV 150/26`, `2026/151`, `F-152`, `TR-2026-153`); the invoice number has no format, only required and unique.
+- **README:** the admin (Andrej Cvetkovski) is listed first as the suggested login, as the only account that can see everything.
+- **Compliance** (`/compliance`, replaces the "coming soon" page): every vehicle document (registration, CMR insurance, fire extinguisher) in one list, most urgent first, with search and filters (needs action, expired, due, no date; replaced later the same evening, see below). Maintenance and admins **renew** a document in a dialog: either how many days it is valid from today (with 30 days / 6 months / 1 year / 2 years buttons) or the new expiry date; the new date is shown before saving and then tracked like any other.
+- **More documents** (`0005_documents.sql`): trucks now have a **transport license** (international or domestic, with expiry) and the **tachograph** (last inspection and next due; the form suggests 2 years later). **CMR insurance is for trucks only**: trailers' CMR dates are cleared and the database refuses them. The **company's own** international and domestic transport licenses are tracked too (new `company_documents` table), on the Compliance page and the dashboard. Renewing the tachograph asks when the inspection was done and counts from that date.
+- **Own vehicles only:** documents are tracked only for our own vehicles, like repairs (`0006_own_vehicle_documents.sql` clears and refuses subcontractor vehicles' dates). Subcontractor vehicles are left out of Compliance and the dashboard, show "Not tracked" in the vehicle list, and the form hides their document dates.
+- **Compliance filters:** the status buttons (expired, due, no date) are replaced by one button per document (registration, CMR insurance, transport license, tachograph, fire extinguisher, company licenses), each with its count; the list stays most urgent first. A second row, **Expired** and **Upcoming (30 days)**, combines with them (e.g. tachographs that are expired), and each row's counts follow the other.
+- Tests: 126 pass (own-vehicle documents); before that, 125 (also truck vs trailer documents and tachograph renewal); before that, 122 (payment dates across month ends and daylight-saving changes, VAT rounding, copying a load, the invoice store rules, vehicle delete, renewing a document, and each role's permissions).
+
+## 2026-12-23 (night): Wrap-up
+
+- **Remember me** on the login page: ticked, the session is kept in `localStorage` and survives closing the browser; not ticked, it is kept in `sessionStorage` and ends with the browser. A small storage adapter for the Supabase client (`core/supabase/session-storage.ts`) does this, and the box starts the way it was left.
+- **Dashboard:** removed the "New load" button from the header; new loads are added from the Loads page.
+- Removed the unused "coming soon" page (every section in the sidebar is built now).
+- **Macedonian translation:** tried, then taken out on purpose. A language switch may come in a later version.
+- **README:** added how to run the project locally, a short section on vehicles, drivers and clients, the full project layout, and the migrations in order.
+- **Not done:** the rest-aware ETA, deleting loads, and correcting a wrong road update (add the right one after it instead).
+- **To finish the database setup:** run `0005_documents.sql` and `0006_own_vehicle_documents.sql` in Supabase, and create the `marko.petrovski@fleet.mk` login in Supabase Auth.
+- Tests: 130 pass (also where Remember me keeps the session). The build passes with no warnings.

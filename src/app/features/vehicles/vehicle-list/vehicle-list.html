@@ -3,10 +3,12 @@
     <h1>Vehicles</h1>
     <p>Tractor units and trailers, own and subcontracted, with their document status.</p>
   </div>
-  <a mat-flat-button routerLink="/vehicles/new">
-    <mat-icon>add</mat-icon>
-    Add vehicle
-  </a>
+  @if (canEdit()) {
+    <a mat-flat-button routerLink="/vehicles/new">
+      <mat-icon>add</mat-icon>
+      Add vehicle
+    </a>
+  }
 </header>
 
 @if (!store.loading() && store.status() === 'ready' && store.items().length) {
@@ -31,7 +33,9 @@
     </app-page-state>
   } @else if (store.items().length === 0) {
     <app-page-state icon="local_shipping" title="No vehicles yet" message="Add your tractor units and trailers to track their documents and repairs.">
-      <a mat-flat-button routerLink="/vehicles/new">Add vehicle</a>
+      @if (canEdit()) {
+        <a mat-flat-button routerLink="/vehicles/new">Add vehicle</a>
+      }
     </app-page-state>
   } @else {
     <div class="filters">
@@ -118,7 +122,13 @@
                     <div class="muted small">{{ row.vehicle.subcontractor }}</div>
                   }
                 </td>
-                <td><span class="pill" [class]="row.worst.status">{{ row.worstText }}</span></td>
+                <td>
+                  @if (row.worst) {
+                    <span class="pill" [class]="row.worst.status">{{ row.worstText }}</span>
+                  } @else {
+                    <span class="muted small">{{ row.worstText }}</span>
+                  }
+                </td>
               </tr>
             }
           </tbody>

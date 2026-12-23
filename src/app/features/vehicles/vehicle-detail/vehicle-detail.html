@@ -25,10 +25,18 @@
         @if (v.ownership === 'subcontractor') { · <strong>Subcontractor</strong> }
       </p>
     </div>
-    <a mat-flat-button [routerLink]="['/vehicles', v.id, 'edit']">
-      <mat-icon>edit</mat-icon>
-      Edit
-    </a>
+    @if (canEdit()) {
+      <div class="header-actions">
+        <button mat-stroked-button (click)="deleteVehicle()">
+          <mat-icon>delete</mat-icon>
+          Delete
+        </button>
+        <a mat-flat-button [routerLink]="['/vehicles', v.id, 'edit']">
+          <mat-icon>edit</mat-icon>
+          Edit
+        </a>
+      </div>
+    }
   </header>
 
   <div class="detail-grid">
@@ -69,17 +77,26 @@
 
     <section class="panel" aria-labelledby="docs-title">
       <h2 class="panel-title" id="docs-title"><mat-icon>verified_user</mat-icon>Documents</h2>
-      <ul class="docs">
-        @for (doc of documents(); track doc.kind) {
-          <li>
-            <div>
-              <strong>{{ doc.label }}</strong>
-              <div class="muted small">{{ doc.date ? (doc.date | date: 'd MMM y') : 'No date entered' }}</div>
-            </div>
-            <span class="pill" [class]="doc.status">{{ doc.status === 'ok' ? 'OK' : expiryText(doc.date) }}</span>
-          </li>
-        }
-      </ul>
+      @if (documents().length) {
+        <ul class="docs">
+          @for (doc of documents(); track doc.kind) {
+            <li>
+              <div>
+                <strong>{{ doc.label }}</strong>
+                <div class="muted small">
+                  {{ doc.kind === 'tachograph' ? 'Next: ' : '' }}{{ doc.date ? (doc.date | date: 'd MMM y') : 'No date entered' }}
+                  @if (doc.kind === 'tachograph' && doc.lastDone) {
+                    · last done {{ doc.lastDone | date: 'd MMM y' }}
+                  }
+                </div>
+              </div>
+              <span class="pill" [class]="doc.status">{{ doc.status === 'ok' ? 'OK' : expiryText(doc.date) }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Documents are not tracked for subcontractor vehicles.</p>
+      }
 
       <h3 class="sub-title">{{ v.type === 'tractor' ? 'Trailer and driver' : 'Tractor and driver' }}</h3>
       <dl class="facts">
@@ -124,10 +141,12 @@
           } @else {
             <button mat-stroked-button disabled><mat-icon>print</mat-icon>Print</button>
           }
-          <button mat-flat-button (click)="openRepair()">
-            <mat-icon>add</mat-icon>
-            Add repair
-          </button>
+          @if (canEdit()) {
+            <button mat-flat-button (click)="openRepair()">
+              <mat-icon>add</mat-icon>
+              Add repair
+            </button>
+          }
         </div>
       </div>
 
@@ -145,7 +164,9 @@
                 <th scope="col">What was done</th>
                 <th scope="col" class="num">Odometer</th>
                 <th scope="col">Workshop</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
+                @if (canEdit()) {
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -156,14 +177,16 @@
                   <td class="wrap">{{ r.description }}</td>
                   <td class="num">{{ r.odometerKm !== null ? (r.odometerKm | number) + ' km' : '—' }}</td>
                   <td>{{ r.workshop || '—' }}</td>
-                  <td class="row-actions">
-                    <button mat-icon-button (click)="openRepair(r)" [attr.aria-label]="'Edit repair from ' + r.date" matTooltip="Edit">
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button mat-icon-button (click)="deleteRepair(r)" [attr.aria-label]="'Delete repair from ' + r.date" matTooltip="Delete">
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </td>
+                  @if (canEdit()) {
+                    <td class="row-actions">
+                      <button mat-icon-button (click)="openRepair(r)" [attr.aria-label]="'Edit repair from ' + r.date" matTooltip="Edit">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button mat-icon-button (click)="deleteRepair(r)" [attr.aria-label]="'Delete repair from ' + r.date" matTooltip="Delete">
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    </td>
+                  }
                 </tr>
               }
             </tbody>

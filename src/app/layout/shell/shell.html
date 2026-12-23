@@ -14,7 +14,7 @@
     </div>
 
     <mat-nav-list aria-label="Main navigation">
-      @for (item of nav; track item.path) {
+      @for (item of nav(); track item.path) {
         <a
           mat-list-item
           [routerLink]="item.path"
@@ -66,6 +66,7 @@
           <div class="menu-header">
             <strong>{{ user.name }}</strong>
             <span class="muted">{{ user.email }}</span>
+            <span class="muted">{{ roleLabels[user.role] }}</span>
           </div>
           <button mat-menu-item (click)="signOut()">
             <mat-icon>logout</mat-icon>

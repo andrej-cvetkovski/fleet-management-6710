@@ -13,6 +13,7 @@ const ACCOUNTS: FakeAccount[] = [
   { id: 'u-1', email: DEMO_CREDENTIALS.email, password: DEMO_CREDENTIALS.password, staff: { name: 'Demo Dispatcher', role: 'dispatcher' } },
   { id: 'u-2', email: 'elena.stojanovska@fleet.demo', password: 'elena2026', staff: { name: 'Elena Stojanovska', role: 'accountant' } },
   { id: 'u-3', email: 'admin@fleet.demo', password: 'admin2026', staff: { name: 'Test Admin', role: 'admin' } },
+  { id: 'u-4', email: 'maintenance@fleet.demo', password: 'maint2026', staff: { name: 'Test Mechanic', role: 'maintenance' } },
   { id: 'u-9', email: 'outsider@fleet.demo', password: 'outsider1', staff: null },
 ];
 
@@ -104,12 +105,21 @@ describe('AuthService', () => {
     expect(fake.signOutCalls).toBe(1);
   });
 
-  it('lets dispatchers and admins change loads, but not the accountant', async () => {
-    for (const [id, expected] of [['u-1', true], ['u-3', true], ['u-2', false]] as const) {
+  it('gives each role its permissions', async () => {
+    // [user, loads, vehicles, invoices]
+    const table = [
+      ['u-1', true, false, false], // dispatcher
+      ['u-2', false, false, true], // accountant
+      ['u-3', true, true, true], // admin
+      ['u-4', false, true, false], // maintenance
+    ] as const;
+    for (const [id, loads, vehicles, invoices] of table) {
       TestBed.resetTestingModule();
       const auth = setup(id);
       await auth.ready;
-      expect(auth.canEditLoads(), id).toBe(expected);
+      expect(auth.canEditLoads(), `${id} loads`).toBe(loads);
+      expect(auth.canEditVehicles(), `${id} vehicles`).toBe(vehicles);
+      expect(auth.canUseInvoices(), `${id} invoices`).toBe(invoices);
     }
   });
 

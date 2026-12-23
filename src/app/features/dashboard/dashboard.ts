@@ -10,7 +10,8 @@ import { DriversStore, driverName } from '../drivers/drivers.store';
 import { DrivingSummary, drivingSummary } from '../loads/driving-time/driving-time';
 import { PHASE_DETAIL, PHASE_LABELS, UpdateState, isActive, lastUnloading, routeText, timeAgo, updateState } from '../loads/load.model';
 import { LoadsStore } from '../loads/loads.store';
-import { vehicleDocuments } from '../vehicles/vehicle.model';
+import { datedDocument, vehicleDocuments } from '../vehicles/vehicle.model';
+import { COMPANY_DOCUMENT_LABELS, CompanyDocumentsStore } from '../compliance/company-documents.store';
 import { VehiclesStore } from '../vehicles/vehicles.store';
 
 const TOP_DOCUMENTS = 8;
@@ -29,8 +30,8 @@ export class Dashboard {
   private readonly clock = inject(Clock);
   private readonly drivers = inject(DriversStore);
   protected readonly user = this.auth.user;
-  protected readonly canEdit = this.auth.canEditLoads;
   protected readonly vehicles = inject(VehiclesStore);
+  private readonly companyDocs = inject(CompanyDocumentsStore);
   protected readonly loads = inject(LoadsStore);
   protected readonly phaseLabels = PHASE_LABELS;
   protected readonly phaseDetail = PHASE_DETAIL;
@@ -75,14 +76,24 @@ export class Dashboard {
     return out.sort((a, b) => a.inMin - b.inMin);
   });
 
-  /** Expired or due-within-30-days documents across the fleet, most urgent first. */
-  protected readonly documentsNeedingAction = computed(() =>
-    this.vehicles
-      .items()
-      .flatMap((vehicle) => vehicleDocuments(vehicle).map((doc) => ({ ...doc, vehicle })))
+  /** Expired or due-within-30-days documents across the fleet and the company's licenses, most urgent first. */
+  protected readonly documentsNeedingAction = computed(() => {
+    const company = this.companyDocs
+      .documents()
+      .map((d) => ({ key: d.id, link: '/compliance', title: 'Company', detail: COMPANY_DOCUMENT_LABELS[d.id], ...datedDocument(d.id, '', d.expiry) }));
+    const fleet = this.vehicles.items().flatMap((vehicle) =>
+      vehicleDocuments(vehicle).map((doc) => ({
+        ...doc,
+        key: vehicle.id + doc.kind,
+        link: `/vehicles/${vehicle.id}`,
+        title: vehicle.plate,
+        detail: `${vehicle.type === 'tractor' ? 'Tractor' : 'Trailer'} · ${doc.label}`,
+      })),
+    );
+    return [...company, ...fleet]
       .filter((d) => d.status === 'expired' || d.status === 'due')
-      .sort((a, b) => (a.days ?? 0) - (b.days ?? 0)),
-  );
+      .sort((a, b) => (a.days ?? 0) - (b.days ?? 0));
+  });
   protected readonly topDocuments = computed(() => this.documentsNeedingAction().slice(0, TOP_DOCUMENTS));
   protected readonly docCounts = computed(() => {
     const docs = this.documentsNeedingAction();
@@ -106,17 +117,18 @@ export class Dashboard {
 
   protected readonly kpis = computed(() => {
     const loadsLoading = this.loadsLoading();
-    const vehiclesLoading = this.vehicles.loading();
+    const vehiclesLoading = this.vehicles.loading() || this.companyDocs.loading();
     return [
       { label: 'Loads on the road', value: loadsLoading ? '–' : this.activeLoads().length, icon: 'local_shipping', tone: 'primary', link: '/loads' },
       { label: 'Updates due', value: loadsLoading ? '–' : this.updatesDue(), icon: 'notifications_active', tone: 'warn', link: '/loads' },
       { label: `Breaks within ${BREAK_SOON_MIN} min`, value: loadsLoading ? '–' : this.breaksSoon().length, icon: 'coffee', tone: 'warn', link: '/loads' },
-      { label: 'Documents to act on', value: vehiclesLoading ? '–' : this.documentsNeedingAction().length, icon: 'assignment_late', tone: 'error', link: '/vehicles' },
+      { label: 'Documents to act on', value: vehiclesLoading ? '–' : this.documentsNeedingAction().length, icon: 'assignment_late', tone: 'error', link: '/compliance' },
     ];
   });
 
   constructor() {
     this.vehicles.load();
+    this.companyDocs.load();
     this.loads.load();
     this.drivers.load();
   }

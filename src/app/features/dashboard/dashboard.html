@@ -3,12 +3,6 @@
     <h1>Dashboard</h1>
     <p>Welcome back{{ user() ? ', ' + user()!.name : '' }}. Here is what needs attention today.</p>
   </div>
-  @if (canEdit()) {
-    <a mat-flat-button routerLink="/loads/new">
-      <mat-icon>add</mat-icon>
-      New load
-    </a>
-  }
 </header>
 
 <section class="kpis" aria-label="Key figures">
@@ -100,11 +94,11 @@
     } @else {
       <p class="muted small">{{ docCounts().expired }} expired · {{ docCounts().due }} due within 30 days</p>
       <ul class="doc-list">
-        @for (doc of topDocuments(); track doc.vehicle.id + doc.kind) {
+        @for (doc of topDocuments(); track doc.key) {
           <li>
             <div>
-              <a class="row-link" [routerLink]="['/vehicles', doc.vehicle.id]">{{ doc.vehicle.plate }}</a>
-              <div class="muted small">{{ doc.vehicle.type === 'tractor' ? 'Tractor' : 'Trailer' }} · {{ doc.label }}</div>
+              <a class="row-link" [routerLink]="doc.link">{{ doc.title }}</a>
+              <div class="muted small">{{ doc.detail }}</div>
             </div>
             <span class="pill" [class]="doc.status">{{ expiryText(doc.date) }}</span>
           </li>

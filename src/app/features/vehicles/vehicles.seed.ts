@@ -1,5 +1,5 @@
 import { isoInDays } from '../../shared/expiry';
-import { Ownership, Repair, RepairKind, TrailerKind, Vehicle } from './vehicle.model';
+import { LicenseKind, NO_DOCUMENTS, Ownership, Repair, RepairKind, TrailerKind, Vehicle, tracksDocuments } from './vehicle.model';
 
 /**
  * Made-up fleet: 14 tractor units and 16 trailers. Plates, VINs and subcontractors are invented.
@@ -8,13 +8,47 @@ import { Ownership, Repair, RepairKind, TrailerKind, Vehicle } from './vehicle.m
  * today, null = no date), so the demo always has a realistic mix of expired, due and OK documents.
  */
 
-type Docs = [registration: number | null, cmr: number | null, extinguisher: number | null];
+type TruckDocs = [registration: number | null, cmr: number | null, extinguisher: number | null];
+type TrailerDocs = [registration: number | null, extinguisher: number | null];
 
 const CREATED = '2024-01-10T08:00:00Z';
 
-function docs([reg, cmr, ext]: Docs) {
-  const at = (d: number | null) => (d === null ? null : isoInDays(d));
-  return { registrationExpiry: at(reg), cmrExpiry: at(cmr), extinguisherExpiry: at(ext) };
+const at = (d: number | null) => (d === null ? null : isoInDays(d));
+
+const NO_TRUCK_DOCS = { cmrExpiry: null, licenseKind: null, licenseExpiry: null, tachographDate: null, tachographExpiry: null };
+
+/**
+ * Trucks' transport licenses: [kind, days until expiry].
+ * Tachographs: [days since the last inspection, days until the next one]; inspections are every 2 years.
+ */
+const LICENSES: Record<string, [LicenseKind, number | null]> = {
+  'v-t01': ['international', 250], 'v-t02': ['international', 190], 'v-t03': ['international', 12], 'v-t04': ['international', 320],
+  'v-t05': ['domestic', 160], 'v-t06': ['international', 95], 'v-t07': ['domestic', -5], 'v-t08': ['international', 410],
+  'v-t09': ['international', 70], 'v-t10': ['international', 140], 'v-t11': ['international', 600],
+  'v-t14': ['international', 28],
+};
+const TACHOGRAPHS: Record<string, [number, number] | null> = {
+  'v-t01': [400, 330], 'v-t02': [680, 50], 'v-t03': [200, 530], 'v-t04': [745, -15], 'v-t05': [600, 130], 'v-t06': [90, 640],
+  'v-t07': [500, 230], 'v-t08': [300, 430], 'v-t09': [712, 18], 'v-t10': [350, 380], 'v-t11': [150, 580],
+  'v-t14': [460, 270],
+};
+
+function truckDocs(id: string, [reg, cmr, ext]: TruckDocs) {
+  const [licenseKind, licenseDays] = LICENSES[id] ?? [null, null];
+  const tacho = TACHOGRAPHS[id];
+  return {
+    registrationExpiry: at(reg),
+    cmrExpiry: at(cmr),
+    extinguisherExpiry: at(ext),
+    licenseKind,
+    licenseExpiry: at(licenseDays),
+    tachographDate: tacho ? at(-tacho[0]) : null,
+    tachographExpiry: tacho ? at(tacho[1]) : null,
+  };
+}
+
+function trailerDocs([reg, ext]: TrailerDocs) {
+  return { registrationExpiry: at(reg), extinguisherExpiry: at(ext), ...NO_TRUCK_DOCS };
 }
 
 function tractor(
@@ -25,13 +59,13 @@ function tractor(
   year: number,
   vin: string,
   color: string,
-  d: Docs,
+  d: TruckDocs,
   ownership: Ownership = 'own',
   subcontractor = '',
 ): Vehicle {
   return {
     id, type: 'tractor', ownership, subcontractor, plate, vin, year, make, model, color, odometerKm: null,
-    trailerKind: null, tractorId: null, ...docs(d), createdAt: CREATED,
+    trailerKind: null, tractorId: null, ...truckDocs(id, d), createdAt: CREATED,
   };
 }
 
@@ -44,13 +78,13 @@ function trailer(
   vin: string,
   kind: TrailerKind,
   tractorId: string | null,
-  d: Docs,
+  d: TrailerDocs,
   ownership: Ownership = 'own',
   subcontractor = '',
 ): Vehicle {
   return {
     id, type: 'trailer', ownership, subcontractor, plate, vin, year, make, model, color: 'White', odometerKm: null,
-    trailerKind: kind, tractorId, ...docs(d), createdAt: CREATED,
+    trailerKind: kind, tractorId, ...trailerDocs(d), createdAt: CREATED,
   };
 }
 
@@ -79,24 +113,25 @@ export function seedVehicles(): Vehicle[] {
     tractor('v-t14', 'ST 6630 AB', 'Mercedes-Benz', 'Actros 1845', 2021, 'WDB9634031L940518', 'White', [9, 210, 150]),
 
     // Trailers
-    trailer('v-r01', 'SK 1452 AF', 'Schmitz Cargobull', 'S.CS Mega', 2019, 'WSM00000003190452', 'mega', 'v-t01', [300, 240, 60]),
-    trailer('v-r02', 'SK 2290 AG', 'Krone', 'Profi Liner', 2018, 'WKESD000000682290', 'standard', 'v-t02', [9, 190, 180]),
-    trailer('v-r03', 'SK 5034 AH', 'Schmitz Cargobull', 'S.KO Cool', 2021, 'WSM00000005215034', 'reefer', 'v-t03', [140, 120, -2]),
-    trailer('v-r04', 'SK 6188 AJ', 'Kögel', 'Cargo Mega', 2020, 'WK0S0002400206188', 'mega', 'v-t04', [200, 95, 90]),
-    trailer('v-r05', 'TE 1092 AC', 'Schwarzmüller', 'Curtainsider', 2017, 'VAVJS3000H1091092', 'standard', 'v-t05', [50, 130, 30]),
-    trailer('v-r06', 'SK 7315 AK', 'Krone', 'Mega Liner', 2022, 'WKESD000000737315', 'mega', 'v-t06', [260, 26, 300]),
-    trailer('v-r07', 'VE 2287 AB', 'Wielton', 'NS 3 K', 2023, 'SUDNS3K0000022287', 'standard', 'v-t07', [330, 280, 310]),
-    trailer('v-r08', 'SK 8840 AL', 'Schmitz Cargobull', 'S.KO Cool', 2023, 'WSM00000005388840', 'reefer', 'v-t08', [280, 180, 250]),
-    trailer('v-r09', 'SK 3021 AM', 'Schmitz Cargobull', 'S.CS', 2016, 'WSM00000003163021', 'standard', null, [-40, -15, 20]),
-    trailer('v-r10', 'KU 4471 AC', 'Kögel', 'Box', 2019, 'WK0S0002400194471', 'box', 'v-t10', [100, 160, 75]),
-    trailer('v-r11', 'SK 9126 AN', 'Krone', 'Profi Liner', 2024, 'WKESD000000919126', 'standard', 'v-t11', [365, 300, 355]),
-    trailer('v-r12', 'ST 2208 AC', 'Schmitz Cargobull', 'S.CS Mega', 2020, 'WSM00000003202208', 'mega', 'v-t14', [22, 210, 150]),
-    trailer('v-r13', 'SK 4675 AP', 'Schwarzmüller', 'Mega', 2018, 'VAVJS3000J1184675', 'mega', null, [120, 70, 12]),
-    trailer('v-r14', 'BT 1180 AD', 'Krone', 'Cool Liner', 2017, 'WKESD000000171180', 'reefer', null, [15, 60, 200]),
-    trailer('v-r15', 'SK 5590 CB', 'Schmitz Cargobull', 'S.CS', 2020, 'WSM00000003205590', 'standard', 'v-t12', [80, 20, null], 'subcontractor', 'Dinamo Prevoz DOOEL'),
-    trailer('v-r16', 'CB 2215 EK', 'Krone', 'Mega Liner', 2019, 'WKESD000000192215', 'mega', 'v-t13', [45, 110, null], 'subcontractor', 'Rila Freight EOOD'),
+    trailer('v-r01', 'SK 1452 AF', 'Schmitz Cargobull', 'S.CS Mega', 2019, 'WSM00000003190452', 'mega', 'v-t01', [300, 60]),
+    trailer('v-r02', 'SK 2290 AG', 'Krone', 'Profi Liner', 2018, 'WKESD000000682290', 'standard', 'v-t02', [9, 180]),
+    trailer('v-r03', 'SK 5034 AH', 'Schmitz Cargobull', 'S.KO Cool', 2021, 'WSM00000005215034', 'reefer', 'v-t03', [140, -2]),
+    trailer('v-r04', 'SK 6188 AJ', 'Kögel', 'Cargo Mega', 2020, 'WK0S0002400206188', 'mega', 'v-t04', [200, 90]),
+    trailer('v-r05', 'TE 1092 AC', 'Schwarzmüller', 'Curtainsider', 2017, 'VAVJS3000H1091092', 'standard', 'v-t05', [50, 30]),
+    trailer('v-r06', 'SK 7315 AK', 'Krone', 'Mega Liner', 2022, 'WKESD000000737315', 'mega', 'v-t06', [260, 300]),
+    trailer('v-r07', 'VE 2287 AB', 'Wielton', 'NS 3 K', 2023, 'SUDNS3K0000022287', 'standard', 'v-t07', [330, 310]),
+    trailer('v-r08', 'SK 8840 AL', 'Schmitz Cargobull', 'S.KO Cool', 2023, 'WSM00000005388840', 'reefer', 'v-t08', [280, 250]),
+    trailer('v-r09', 'SK 3021 AM', 'Schmitz Cargobull', 'S.CS', 2016, 'WSM00000003163021', 'standard', null, [-40, 20]),
+    trailer('v-r10', 'KU 4471 AC', 'Kögel', 'Box', 2019, 'WK0S0002400194471', 'box', 'v-t10', [100, 75]),
+    trailer('v-r11', 'SK 9126 AN', 'Krone', 'Profi Liner', 2024, 'WKESD000000919126', 'standard', 'v-t11', [365, 355]),
+    trailer('v-r12', 'ST 2208 AC', 'Schmitz Cargobull', 'S.CS Mega', 2020, 'WSM00000003202208', 'mega', 'v-t14', [22, 150]),
+    trailer('v-r13', 'SK 4675 AP', 'Schwarzmüller', 'Mega', 2018, 'VAVJS3000J1184675', 'mega', null, [120, 12]),
+    trailer('v-r14', 'BT 1180 AD', 'Krone', 'Cool Liner', 2017, 'WKESD000000171180', 'reefer', null, [15, 200]),
+    trailer('v-r15', 'SK 5590 CB', 'Schmitz Cargobull', 'S.CS', 2020, 'WSM00000003205590', 'standard', 'v-t12', [80, null], 'subcontractor', 'Dinamo Prevoz DOOEL'),
+    trailer('v-r16', 'CB 2215 EK', 'Krone', 'Mega Liner', 2019, 'WKESD000000192215', 'mega', 'v-t13', [45, null], 'subcontractor', 'Rila Freight EOOD'),
   ];
-  return vehicles.map((v) => ({ ...v, odometerKm: ODOMETERS[v.id] ?? null }));
+  // Documents are only tracked for our own vehicles.
+  return vehicles.map((v) => ({ ...v, odometerKm: ODOMETERS[v.id] ?? null, ...(tracksDocuments(v) ? {} : NO_DOCUMENTS) }));
 }
 
 /** Made-up repair log. Workshops are invented. Only own vehicles have repairs. */

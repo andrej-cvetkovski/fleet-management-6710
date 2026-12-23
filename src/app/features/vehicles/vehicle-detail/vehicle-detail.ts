@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +11,8 @@ import { expiryText } from '../../../shared/expiry';
 import { confirmAction } from '../../../shared/confirm-dialog/confirm-dialog';
 import { PageState } from '../../../shared/page-state/page-state';
 import { DriversStore } from '../../drivers/drivers.store';
+import { PHASE_LABELS } from '../../loads/load.model';
+import { LoadsStore } from '../../loads/loads.store';
 import { RepairDialog, RepairDialogData } from '../repair-dialog/repair-dialog';
 import { OIL_STATUS_LABELS, OilInfo, OilStatus, oilInfo } from '../oil';
 import {
@@ -37,7 +40,11 @@ export class VehicleDetail {
 
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
   private readonly drivers = inject(DriversStore);
+  private readonly loads = inject(LoadsStore);
+  /** Maintenance and admins add, edit and delete vehicles and repairs; everyone else only views. */
+  protected readonly canEdit = inject(AuthService).canEditVehicles;
   protected readonly store = inject(VehiclesStore);
   protected readonly repairsStore = inject(RepairsStore);
 
@@ -96,6 +103,38 @@ export class VehicleDetail {
     this.store.load();
     this.repairsStore.load();
     this.drivers.load();
+    this.loads.load();
+  }
+
+  protected deleteVehicle(): void {
+    const v = this.vehicle();
+    if (!v) return;
+    const field = v.type === 'tractor' ? 'tractorId' : 'trailerId';
+    const openLoad = this.loads.currentFor(field, v.id);
+    const repairs = this.repairs().length;
+    const notes = [
+      openLoad ? `It is on load ${openLoad.reference} (${PHASE_LABELS[openLoad.phase].toLowerCase()}), which will be left without a ${v.type}.` : '',
+      repairs ? `Its ${repairs} logged repair${repairs === 1 ? '' : 's'} will be deleted too.` : '',
+      'Invoices keep the plate. This cannot be undone.',
+    ];
+    confirmAction(this.dialog, {
+      title: `Delete ${v.plate}?`,
+      message: notes.filter(Boolean).join(' '),
+      confirm: 'Delete vehicle',
+    }).subscribe(async (ok) => {
+      if (!ok) return;
+      try {
+        await this.store.remove(v.id);
+        // The database cleared this vehicle from repairs, drivers and loads: refresh them.
+        this.repairsStore.load(true);
+        this.drivers.load(true);
+        this.loads.load(true);
+        this.snackBar.open(`${v.plate} deleted`, undefined, { duration: 2500 });
+        await this.router.navigateByUrl('/vehicles');
+      } catch (e) {
+        this.snackBar.open(e instanceof Error ? e.message : 'The vehicle could not be deleted.', 'Close');
+      }
+    });
   }
 
   protected openRepair(repair?: Repair): void {

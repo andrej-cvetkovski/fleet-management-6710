@@ -10,11 +10,14 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { addDays } from '../../../shared/expiry';
 import { PageState } from '../../../shared/page-state/page-state';
-import { Ownership, TRAILER_KIND_LABELS, TrailerKind, Vehicle, VehicleInput, VehicleType } from '../vehicle.model';
+import { LICENSE_KIND_LABELS, LicenseKind, Ownership, TRAILER_KIND_LABELS, TrailerKind, Vehicle, VehicleInput, VehicleType } from '../vehicle.model';
 import { VehiclesStore } from '../vehicles.store';
 
 const THIS_YEAR = new Date().getFullYear();
+/** Tachographs are inspected every 2 years. */
+const TACHOGRAPH_DAYS = 730;
 
 @Component({
   selector: 'app-vehicle-form',
@@ -31,6 +34,12 @@ const THIS_YEAR = new Date().getFullYear();
     PageState,
   ],
   templateUrl: './vehicle-form.html',
+  styles: `
+    .sub-title {
+      font: var(--mat-sys-title-small);
+      margin: 8px 0 10px;
+    }
+  `,
 })
 export class VehicleForm {
   /** From the route: present on /vehicles/:id/edit, absent on /vehicles/new. */
@@ -46,6 +55,7 @@ export class VehicleForm {
   protected readonly error = signal<string | null>(null);
   protected readonly maxYear = THIS_YEAR + 1;
   protected readonly trailerKinds = Object.entries(TRAILER_KIND_LABELS) as [TrailerKind, string][];
+  protected readonly licenseKinds = Object.entries(LICENSE_KIND_LABELS) as [LicenseKind, string][];
 
   protected readonly form = this.fb.group({
     type: this.fb.control<VehicleType>('tractor'),
@@ -63,6 +73,10 @@ export class VehicleForm {
     registrationExpiry: [''],
     cmrExpiry: [''],
     extinguisherExpiry: [''],
+    licenseKind: this.fb.control<LicenseKind | null>(null),
+    licenseExpiry: [''],
+    tachographDate: [''],
+    tachographExpiry: [''],
   });
 
   protected readonly type = toSignal(this.form.controls.type.valueChanges, { initialValue: this.form.controls.type.value });
@@ -104,6 +118,14 @@ export class VehicleForm {
       c.updateValueAndValidity();
     });
 
+    // A new tachograph inspection date suggests the next one 2 years later, if none is entered yet.
+    this.form.controls.tachographDate.valueChanges.pipe(takeUntilDestroyed()).subscribe((done) => {
+      const next = this.form.controls.tachographExpiry;
+      if (done && /^\d{4}-\d{2}-\d{2}$/.test(done) && (!next.value || next.value <= done)) {
+        next.setValue(addDays(done, TACHOGRAPH_DAYS));
+      }
+    });
+
     effect(() => {
       const vehicle = this.existing();
       if (vehicle && !this.patched) {
@@ -127,6 +149,10 @@ export class VehicleForm {
       registrationExpiry: v.registrationExpiry || null,
       cmrExpiry: v.cmrExpiry || null,
       extinguisherExpiry: v.extinguisherExpiry || null,
+      licenseKind: v.licenseKind || null,
+      licenseExpiry: v.licenseExpiry || null,
+      tachographDate: v.tachographDate || null,
+      tachographExpiry: v.tachographExpiry || null,
     };
 
     this.saving.set(true);
@@ -149,6 +175,9 @@ export class VehicleForm {
       registrationExpiry: v.registrationExpiry ?? '',
       cmrExpiry: v.cmrExpiry ?? '',
       extinguisherExpiry: v.extinguisherExpiry ?? '',
+      licenseExpiry: v.licenseExpiry ?? '',
+      tachographDate: v.tachographDate ?? '',
+      tachographExpiry: v.tachographExpiry ?? '',
     });
     this.form.markAsPristine();
   }
