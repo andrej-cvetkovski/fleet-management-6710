@@ -101,5 +101,5 @@
 - **Macedonian translation:** tried, then taken out on purpose. A language switch may come in a later version.
 - **README:** added how to run the project locally, a short section on vehicles, drivers and clients, the full project layout, and the migrations in order.
 - **Not done:** the rest-aware ETA, deleting loads, and correcting a wrong road update (add the right one after it instead).
-- **To finish the database setup:** run `0005_documents.sql` and `0006_own_vehicle_documents.sql` in Supabase, and create the `marko.petrovski@fleet.mk` login in Supabase Auth.
+- **Database setup done:** migrations `0001` to `0006` are run in Supabase, and every login in the README (including `marko.petrovski@fleet.mk`) exists in Supabase Auth.
 - Tests: 130 pass (also where Remember me keeps the session). The build passes with no warnings.
