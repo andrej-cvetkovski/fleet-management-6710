@@ -109,7 +109,7 @@
             @if (a.when) {
               <strong>Arrives in {{ a.place }} about {{ a.when }}</strong>
               @if (a.late) {
-                <span class="pill due">{{ a.late }} after the planned time</span>
+                <div><span class="pill due">{{ a.late }} after the planned time</span></div>
               }
               <div class="muted small">{{ a.driving }} of driving left · {{ a.stops }}</div>
             } @else {
@@ -122,6 +122,14 @@
             <div class="muted small">
               Estimate at {{ planSpeed }} km/h from the last known position, with AETR breaks and an 11-hour daily rest. Border waiting and traffic are not included.
             </div>
+          </div>
+        </div>
+      } @else if (updateTooOld()) {
+        <div class="arrival">
+          <mat-icon aria-hidden="true">schedule</mat-icon>
+          <div>
+            <strong>No arrival estimate</strong>
+            <div class="muted small">The last update is too old. Call the driver and record where the truck is.</div>
           </div>
         </div>
       }

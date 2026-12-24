@@ -1,5 +1,5 @@
 import { DrivingInterval, aetrStatus } from './aetr';
-import { drivingLeft, estimateArrival, minutesLate, stopsText } from './arrival';
+import { drivingLeft, estimateArrival, isUpdateTooOld, minutesLate, stopsText } from './arrival';
 
 const MIN = 60_000;
 /** Wednesday 23 Dec 2026, 12:00 UTC. */
@@ -27,6 +27,19 @@ describe('drivingLeft', () => {
     expect(drivingLeft(140, 0)).toBe(120);
     expect(drivingLeft(140, 30)).toBe(90);
     expect(drivingLeft(140, 500)).toBe(0);
+  });
+});
+
+describe('isUpdateTooOld', () => {
+  const ago = (minutes: number) => new Date(NOW - minutes * MIN).toISOString();
+
+  it('is after 4 h 30 of driving without an update', () => {
+    expect(isUpdateTooOld({ phase: 'driving', lastEventAt: ago(270) }, NOW)).toBe(false);
+    expect(isUpdateTooOld({ phase: 'driving', lastEventAt: ago(271) }, NOW)).toBe(true);
+  });
+
+  it('does not apply to a driver who is resting', () => {
+    expect(isUpdateTooOld({ phase: 'resting', lastEventAt: ago(600) }, NOW)).toBe(false);
   });
 });
 

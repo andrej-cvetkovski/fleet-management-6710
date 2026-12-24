@@ -14,7 +14,7 @@ import { ClientsStore } from '../../clients/clients.store';
 import { DriversStore, driverName } from '../../drivers/drivers.store';
 import { VehiclesStore } from '../../vehicles/vehicles.store';
 import { DrivingTimePanel } from '../driving-time/driving-time-panel';
-import { PLAN, minutesLate, stopsText } from '../arrival';
+import { PLAN, isUpdateTooOld, minutesLate, stopsText } from '../arrival';
 import {
   EVENT_ICONS,
   EVENT_LABELS,
@@ -124,6 +124,10 @@ export class LoadDetail {
       late: late ? formatMinutes(late) : '',
       weeklyLimitAhead: estimate.weeklyLimitAhead,
     };
+  });
+  protected readonly updateTooOld = computed(() => {
+    const l = this.load();
+    return !!l?.driverId && isUpdateTooOld(l, this.clock.now());
   });
   protected readonly planSpeed = PLAN.speedKmh;
 

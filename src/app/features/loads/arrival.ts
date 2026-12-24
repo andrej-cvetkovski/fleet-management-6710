@@ -1,4 +1,5 @@
 import { AETR, AetrStatus, weekStart } from './aetr';
+import { Load } from './load.model';
 
 /**
  * Arrival estimate that includes the driver's breaks and rests.
@@ -31,6 +32,14 @@ export interface ArrivalEstimate {
 /** Minutes of driving for a distance, less what was driven since the position was recorded. */
 export function drivingLeft(km: number, drivenSinceMin: number): number {
   return Math.max(0, (km / PLAN.speedKmh) * 60 - drivenSinceMin);
+}
+
+/**
+ * "Driving" with no update for 4 h 30: the driver must have stopped by now without it being recorded,
+ * so we no longer know where the truck is and an estimate would be a guess.
+ */
+export function isUpdateTooOld(load: Pick<Load, 'phase' | 'lastEventAt'>, now: number): boolean {
+  return load.phase === 'driving' && !!load.lastEventAt && now - Date.parse(load.lastEventAt) > AETR.continuousMax * 60_000;
 }
 
 /** `onBreak` is true only for a break the dispatcher recorded, not for waiting at a border. */

@@ -1,7 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { DataTable, newId } from '../../shared/data-table';
 import { AetrStatus, aetrStatus, drivingIntervals } from './aetr';
-import { ArrivalEstimate, drivingLeft, estimateArrival } from './arrival';
+import { ArrivalEstimate, drivingLeft, estimateArrival, isUpdateTooOld } from './arrival';
 import { remainingRoadKm } from './distance';
 import { EVENT_LABELS, Load, LoadInput, RoadEvent, RoadEventInput, applyEvent, isActive, needsPlace } from './load.model';
 import { seedLoads, seedRoadEvents } from './loads.seed';
@@ -140,9 +140,9 @@ export class LoadsStore extends DataTable<Load> {
     return aetrStatus(drivingIntervals(loads.map((l) => this.events.forLoad(l.id)), now), now);
   }
 
-  /** When a load on the road should arrive, with the driver's rests; null if it isn't moving or has no driver of ours. */
+  /** When a load on the road should arrive, with the driver's rests; null if it isn't on the road, has no driver of ours, or the last update is too old. */
   arrival(load: Load, now: number): ArrivalEstimate | null {
-    if (!isActive(load.phase) || !load.driverId) return null;
+    if (!isActive(load.phase) || !load.driverId || isUpdateTooOld(load, now)) return null;
     const events = this.events.forLoad(load.id);
     const lastPlaced = this.events.lastPlaced(load.id);
     // No place recorded yet: the truck left from the first stop.

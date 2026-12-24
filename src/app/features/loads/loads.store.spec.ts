@@ -110,6 +110,7 @@ describe('LoadsStore', () => {
     const later = store.arrival(store.byId('l-0412')!, now + 10 * 60_000)!;
     expect(Math.abs(later.arrival - munich.arrival)).toBeLessThan(60_000);
 
+    expect(store.arrival(store.byId('l-0412')!, now + 5 * 60 * 60_000)).toBeNull(); // no update for 5 hours
     expect(store.arrival(store.byId('l-0420')!, now)).toBeNull(); // subcontractor's driver
     expect(store.arrival(store.byId('l-0416')!, now)).toBeNull(); // planned
     expect(store.arrival(store.byId('l-0401')!, now)).toBeNull(); // unloaded
