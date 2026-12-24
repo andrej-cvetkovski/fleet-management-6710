@@ -14,6 +14,7 @@ import { ClientsStore } from '../../clients/clients.store';
 import { DriversStore, driverName } from '../../drivers/drivers.store';
 import { VehiclesStore } from '../../vehicles/vehicles.store';
 import { DrivingTimePanel } from '../driving-time/driving-time-panel';
+import { PLAN, minutesLate, stopsText } from '../arrival';
 import {
   EVENT_ICONS,
   EVENT_LABELS,
@@ -24,6 +25,7 @@ import {
   RoadEventKind,
   STOP_LABELS,
   UPDATE_DUE_MIN,
+  formatMinutes,
   isActive,
   lastUnloading,
   timeAgo,
@@ -103,6 +105,27 @@ export class LoadDetail {
   protected readonly updatedAgo = computed(() => timeAgo(this.load()?.lastEventAt ?? null, this.clock.now()));
   protected readonly isActive = computed(() => !!this.load() && isActive(this.load()!.phase));
   protected readonly lastPlace = computed(() => this.store.events.lastPlaced(this.id())?.place ?? null);
+
+  /** When the truck should arrive, with the driver's breaks and rests. */
+  protected readonly arrival = computed(() => {
+    const l = this.load();
+    if (!l) return null;
+    this.store.items();
+    this.store.events.items();
+    const now = this.clock.now();
+    const estimate = this.store.arrival(l, now);
+    if (!estimate) return null;
+    const late = minutesLate(estimate.arrival, lastUnloading(l)?.plannedAt);
+    return {
+      when: estimate.drivingMin > 0 ? formatWhen(new Date(estimate.arrival).toISOString(), now) : null,
+      place: placeLabel(lastUnloading(l)?.place),
+      driving: formatMinutes(estimate.drivingMin),
+      stops: stopsText(estimate),
+      late: late ? formatMinutes(late) : '',
+      weeklyLimitAhead: estimate.weeklyLimitAhead,
+    };
+  });
+  protected readonly planSpeed = PLAN.speedKmh;
 
   protected readonly markers = computed<MapMarker[]>(() => {
     const l = this.load();

@@ -98,6 +98,23 @@ describe('LoadsStore', () => {
     expect(Math.round(aleksandar.next.inMin)).toBe(15);
   });
 
+  it('estimates the arrival of loads on the road, for our own drivers only', () => {
+    const now = Date.now();
+    // Budapest to Munich: more driving than the 30 minutes left before the break, so it stops on the way.
+    const munich = store.arrival(store.byId('l-0412')!, now)!;
+    expect(munich.drivingMin).toBeGreaterThan(9 * 60);
+    expect(munich.drivingMin).toBeLessThan(11 * 60);
+    expect(munich.breaks).toBeGreaterThan(0);
+    expect(munich.dailyRests).toBe(1);
+    // Driving on without a new position keeps the arrival where it was.
+    const later = store.arrival(store.byId('l-0412')!, now + 10 * 60_000)!;
+    expect(Math.abs(later.arrival - munich.arrival)).toBeLessThan(60_000);
+
+    expect(store.arrival(store.byId('l-0420')!, now)).toBeNull(); // subcontractor's driver
+    expect(store.arrival(store.byId('l-0416')!, now)).toBeNull(); // planned
+    expect(store.arrival(store.byId('l-0401')!, now)).toBeNull(); // unloaded
+  });
+
   it('creates a planned load and tidies the input', async () => {
     const load = await store.create(input());
     expect(load.reference).toBe('L-26-0999');

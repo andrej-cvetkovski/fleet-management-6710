@@ -1,6 +1,8 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { DataTable, newId } from '../../shared/data-table';
 import { AetrStatus, aetrStatus, drivingIntervals } from './aetr';
+import { ArrivalEstimate, drivingLeft, estimateArrival } from './arrival';
+import { remainingRoadKm } from './distance';
 import { EVENT_LABELS, Load, LoadInput, RoadEvent, RoadEventInput, applyEvent, isActive, needsPlace } from './load.model';
 import { seedLoads, seedRoadEvents } from './loads.seed';
 
@@ -136,6 +138,19 @@ export class LoadsStore extends DataTable<Load> {
   drivingTime(driverId: string, now: number): AetrStatus {
     const loads = this.items().filter((l) => l.driverId === driverId && l.phase !== 'planned');
     return aetrStatus(drivingIntervals(loads.map((l) => this.events.forLoad(l.id)), now), now);
+  }
+
+  /** When a load on the road should arrive, with the driver's rests; null if it isn't moving or has no driver of ours. */
+  arrival(load: Load, now: number): ArrivalEstimate | null {
+    if (!isActive(load.phase) || !load.driverId) return null;
+    const events = this.events.forLoad(load.id);
+    const lastPlaced = this.events.lastPlaced(load.id);
+    // No place recorded yet: the truck left from the first stop.
+    const position = lastPlaced?.place ?? load.stops[0].place;
+    const positionAt = Date.parse(lastPlaced?.at ?? events[0]?.at ?? new Date(now).toISOString());
+    const drivenSince = drivingIntervals([events], now).reduce((sum, iv) => sum + Math.max(0, iv.end - Math.max(iv.start, positionAt)), 0) / 60_000;
+    const left = drivingLeft(remainingRoadKm(position, load.stops), drivenSince);
+    return estimateArrival(left, this.drivingTime(load.driverId, now), load.phase === 'resting', now);
   }
 
   private check(input: LoadInput, exceptId?: string): void {

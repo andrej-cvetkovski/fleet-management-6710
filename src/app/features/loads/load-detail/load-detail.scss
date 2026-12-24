@@ -69,6 +69,20 @@ mat-icon.inline {
   }
 }
 
+.arrival {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #eef1f6;
+
+  mat-icon {
+    flex: none;
+  }
+}
+
 .stop-dot {
   flex: none;
   width: 12px;

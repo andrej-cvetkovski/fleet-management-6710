@@ -102,6 +102,29 @@
           </li>
         }
       </ol>
+      @if (arrival(); as a) {
+        <div class="arrival">
+          <mat-icon aria-hidden="true">schedule</mat-icon>
+          <div>
+            @if (a.when) {
+              <strong>Arrives in {{ a.place }} about {{ a.when }}</strong>
+              @if (a.late) {
+                <span class="pill due">{{ a.late }} after the planned time</span>
+              }
+              <div class="muted small">{{ a.driving }} of driving left · {{ a.stops }}</div>
+            } @else {
+              <strong>Should be in {{ a.place }} by now</strong>
+              <div class="muted small">Call the driver and record an update.</div>
+            }
+            @if (a.weeklyLimitAhead) {
+              <div class="small"><strong>May be later:</strong> the driver could reach the weekly or two-week driving limit first.</div>
+            }
+            <div class="muted small">
+              Estimate at {{ planSpeed }} km/h from the last known position, with AETR breaks and an 11-hour daily rest. Border waiting and traffic are not included.
+            </div>
+          </div>
+        </div>
+      }
     </section>
 
     <!-- Truck and driver -->
