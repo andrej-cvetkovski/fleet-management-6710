@@ -75,6 +75,7 @@ The app connects to the project's Supabase database. To use your own, run the mi
 - **Loads board** (`/loads`): loads on the road with a map of their last known positions, status, time since the last update and each driver's driving time.
 - **Road updates:** the dispatcher records departures, positions, breaks, border arrival and crossing, and unloading after calling the driver. An active load should be updated every **15 minutes**; after 15 it shows "Update due", after 25 "Overdue", with a counter in the top bar and the browser tab.
 - **Driving time (AETR):** from those updates the app estimates when each driver needs a break: 4 h 30 of driving, then 45 minutes (or 15 + 30); 9 h a day (10 h twice a week); 56 h a week; 90 h in two weeks. It is an estimate from the dispatcher's updates, not the tachograph.
+- **Arrival estimate:** for loads with our own driver, the load page and the board show when the truck should arrive, breaks and daily rests included, and whether that is later than planned. The road distance left is the straight line × 1.3, driven at 70 km/h; the app then plays the trip forward, adding a 45-minute break after 4 h 30 and an 11-hour rest after the day's driving limit. Border waiting, traffic and time at stops on the way are not included. If a driving truck has had no update for 4 h 30, there is no estimate until someone records one.
 - **City search:** routes and positions are picked from every European city with 5,000+ inhabitants (about 20,000), loaded only when needed.
 
 ## Compliance
@@ -119,6 +120,7 @@ Using AI is part of this project's brief. I built it together with Claude (Anthr
 - The harder parts:
   - **Database security.** The Supabase schema, row-level security policies, and the triggers that only allow valid load status changes and stop direct edits to a load's status.
   - **AETR engine** (`features/loads/aetr.ts`). It works out driving time, breaks (including the 15 + 30 minute split), daily limits with the two 10-hour days, daily rest, and the weekly and two-week limits from the road updates.
+  - **Arrival estimate** (`features/loads/arrival.ts`, `distance.ts`). It plays the rest of a trip forward from the driver's current AETR state, adding each break and daily rest.
   - **European city search.** The script that turns the GeoNames data into a compact city list, and the search that copes with accents and other spellings (e.g. "stip" finds Štip, "solun" finds Thessaloniki).
   - **Live updates and reminders.** Realtime refresh between users, the update-due reminders (badge, tab title, pop-up) and the Leaflet map.
 - Wrote the unit tests and the made-up sample data, and helped write this README and the dev log.
@@ -138,7 +140,7 @@ src/app/
   core/clock.ts     the current time as a signal (countdowns, reminders)
   features/auth/        login page
   features/dashboard/   key figures, loads on the road, breaks, documents, unloads by country
-  features/loads/       loads board, detail, form, road updates, AETR engine, map
+  features/loads/       loads board, detail, form, road updates, AETR engine, arrival estimate, map
   features/vehicles/    vehicles, repairs, repair print, oil changes
   features/drivers/     drivers
   features/clients/     clients

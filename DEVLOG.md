@@ -103,3 +103,14 @@
 - **Not done:** the rest-aware ETA, deleting loads, and correcting a wrong road update (add the right one after it instead).
 - **Database setup done:** migrations `0001` to `0006` are run in Supabase, and every login in the README (including `marko.petrovski@fleet.mk`) exists in Supabase Auth.
 - Tests: 130 pass (also where Remember me keeps the session). The build passes with no warnings.
+
+## 2026-12-24: Arrival estimate with rests
+
+- **Why:** the professor's feedback named it as the main missing piece.
+- **Distance** (`features/loads/distance.ts`): straight line from the last known position through the stops still ahead, × 1.3 for the road. Updates don't say which stops are done, so the truck is placed on the leg where its position adds the least detour.
+- **Estimate** (`features/loads/arrival.ts`): distance at 70 km/h, less what was driven since the last position. It then plays the trip forward from the driver's AETR state: 45 minutes after 4 h 30 of driving, 11 hours after the daily limit. A break in progress is finished first; a recorded stop of 3 hours or more counts as the daily rest. It warns when the weekly or two-week limit could come first.
+- **Shown** on the load page (with the number of breaks and rests) and on the loads board, with a mark when it is later than planned.
+- **Found while checking in the browser:** a truck "driving" with no update for 20 hours showed "Should have arrived". After 4 h 30 without an update there is now no estimate, and the page asks for a new update.
+- **Not included:** border waiting, traffic, time at stops on the way, the reduced 9-hour rest, and loads with a subcontractor's driver.
+- **Smaller commits:** this feature is split into one commit per step.
+- Tests: 150 pass.
