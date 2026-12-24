@@ -110,6 +110,12 @@
                   @if (row.unloadingAt && row.load.phase !== 'delivered' && row.load.phase !== 'cancelled') {
                     <div class="muted small">{{ row.unloadingAt }}</div>
                   }
+                  @if (row.arrival; as a) {
+                    <div class="small">{{ a.text }}</div>
+                    @if (a.late) {
+                      <span class="pill due">Later than planned</span>
+                    }
+                  }
                 </td>
                 <td class="hide-md">
                   <span class="plate">{{ row.tractor || '—' }}</span>

@@ -15,6 +15,7 @@ import { ClientsStore } from '../../clients/clients.store';
 import { DriversStore, driverName } from '../../drivers/drivers.store';
 import { VehiclesStore } from '../../vehicles/vehicles.store';
 import { DrivingSummary, drivingSummary } from '../driving-time/driving-time';
+import { minutesLate } from '../arrival';
 import {
   Load,
   PHASE_DETAIL,
@@ -36,6 +37,8 @@ interface LoadRow {
   client: string;
   route: string;
   unloadingAt: string;
+  /** Estimated arrival with the driver's rests; null when there is no estimate. */
+  arrival: { text: string; late: boolean } | null;
   tractor: string;
   trailer: string;
   driver: string;
@@ -85,11 +88,16 @@ export class LoadList {
       const driver = this.drivers.byId(load.driverId);
       const lastPlace = this.store.events.lastPlaced(load.id)?.place;
       const unloading = lastUnloading(load);
+      const estimate = this.store.arrival(load, now);
       const row: LoadRow = {
         load,
         client: this.clients.byId(load.clientId)?.name ?? 'Unknown client',
         route: routeText(load),
         unloadingAt: unloading?.plannedAt ? `Unloading ${formatWhen(unloading.plannedAt, now)}` : '',
+        arrival: estimate && {
+          text: estimate.drivingMin > 0 ? `Arrives about ${formatWhen(new Date(estimate.arrival).toISOString(), now)}` : 'Should have arrived',
+          late: minutesLate(estimate.arrival, unloading?.plannedAt) > 0,
+        },
         tractor: this.vehicles.byId(load.tractorId)?.plate ?? '',
         trailer: this.vehicles.byId(load.trailerId)?.plate ?? '',
         driver: driver ? driverName(driver) : '',
