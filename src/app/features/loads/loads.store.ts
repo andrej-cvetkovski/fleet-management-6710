@@ -3,7 +3,7 @@ import { DataTable, newId } from '../../shared/data-table';
 import { AetrStatus, aetrStatus, drivingIntervals } from './aetr';
 import { ArrivalEstimate, drivingLeft, estimateArrival, isUpdateTooOld } from './arrival';
 import { remainingRoadKm } from './distance';
-import { EVENT_LABELS, Load, LoadInput, RoadEvent, RoadEventInput, applyEvent, canDelete, isActive, needsPlace } from './load.model';
+import { EVENT_LABELS, Load, LoadInput, PHASE_AFTER, RoadEvent, RoadEventCorrection, RoadEventInput, applyEvent, canDelete, isActive, needsPlace } from './load.model';
 import { seedLoads, seedRoadEvents } from './loads.seed';
 
 /** An update may be entered up to 5 minutes ahead, to allow for clocks that are slightly off. */
@@ -26,7 +26,7 @@ export class RoadEventsStore extends DataTable<RoadEvent> {
       list.push(e);
       map.set(e.loadId, list);
     }
-    for (const list of map.values()) list.sort((a, b) => a.at.localeCompare(b.at));
+    for (const list of map.values()) list.sort((a, b) => a.at.localeCompare(b.at) || a.createdAt.localeCompare(b.createdAt));
     return map;
   });
 
@@ -41,6 +41,21 @@ export class RoadEventsStore extends DataTable<RoadEvent> {
 
   add(event: RoadEvent): Promise<RoadEvent> {
     return this.insert(event);
+  }
+
+  /** The updates just before and just after this one, on the same load. */
+  neighbours(event: RoadEvent): { previous?: RoadEvent; next?: RoadEvent } {
+    const list = this.forLoad(event.loadId);
+    const i = list.findIndex((e) => e.id === event.id);
+    return { previous: list[i - 1], next: list[i + 1] };
+  }
+
+  change(event: RoadEvent): Promise<RoadEvent> {
+    return this.replace(event);
+  }
+
+  remove(id: string): Promise<void> {
+    return this.delete(id);
   }
 
   /** Forgets the updates of a deleted load; the database has already deleted them. */
@@ -143,9 +158,45 @@ export class LoadsStore extends DataTable<Load> {
       note: input.note.trim(),
       createdAt: new Date(now).toISOString(),
     });
-    // The database updated the load with a trigger; mirror it here.
-    this._items.update((list) => list.map((l) => (l.id === loadId ? { ...l, phase, lastEventAt: event.at } : l)));
+    this.mirrorLoad(loadId, { phase, lastEventAt: event.at });
     return event;
+  }
+
+  /**
+   * Corrects the time, place or note of an update. It must stay between the updates around it,
+   * so the order (and the load's status) never changes.
+   * The database checks the same rules (supabase/migrations/0008_correct_road_updates.sql).
+   */
+  async correctEvent(eventId: string, input: RoadEventCorrection, now = Date.now()): Promise<RoadEvent> {
+    const event = this.events.byId(eventId);
+    if (!event) throw new Error('This update no longer exists.');
+    const { previous, next } = this.events.neighbours(event);
+    const at = Date.parse(input.at);
+    if (Number.isNaN(at)) throw new Error('Enter when it happened.');
+    if (at > now + FUTURE_TOLERANCE_MS) throw new Error('The time is in the future.');
+    if (previous && at < Date.parse(previous.at)) throw new Error('The time is before the previous update.');
+    if (next && at > Date.parse(next.at)) throw new Error('The time is after the next update.');
+    if (needsPlace(event.kind) && !input.place) {
+      throw new Error(`"${EVENT_LABELS[event.kind]}" needs the place.`);
+    }
+    const saved = await this.events.change({ ...event, at: input.at, place: input.place, note: input.note.trim() });
+    if (!next) this.mirrorLoad(event.loadId, { lastEventAt: saved.at });
+    return saved;
+  }
+
+  /** Removes the latest update of a load and puts the load back in the status it had before. */
+  async undoLastEvent(loadId: string, eventId: string): Promise<void> {
+    const events = this.events.forLoad(loadId);
+    const last = events.at(-1);
+    if (last?.id !== eventId) throw new Error('Only the latest update can be undone.');
+    const before = events.at(-2);
+    await this.events.remove(eventId);
+    this.mirrorLoad(loadId, { phase: before ? PHASE_AFTER[before.kind] : 'planned', lastEventAt: before?.at ?? null });
+  }
+
+  /** The database updates the load with a trigger; this makes the same change here. */
+  private mirrorLoad(id: string, change: Partial<Pick<Load, 'phase' | 'lastEventAt'>>): void {
+    this._items.update((list) => list.map((l) => (l.id === id ? { ...l, ...change } : l)));
   }
 
   /** Driving-time estimate for a driver, from the updates of all their loads. */

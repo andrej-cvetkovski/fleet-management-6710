@@ -65,6 +65,9 @@ export interface RoadEvent {
 
 export type RoadEventInput = Pick<RoadEvent, 'kind' | 'at' | 'place' | 'note'>;
 
+/** What can be corrected afterwards. A wrong kind is undone and recorded again instead. */
+export type RoadEventCorrection = Omit<RoadEventInput, 'kind'>;
+
 /* ------------------------------------------------------------------ Labels */
 
 export const PHASE_LABELS: Record<LoadPhase, string> = {

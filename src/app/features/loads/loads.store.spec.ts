@@ -159,6 +159,52 @@ describe('LoadsStore', () => {
     await expect(store.recordEvent(load.id, { kind: 'position', at: iso(0), place: null, note: '' }, now)).rejects.toThrow('needs the place');
   });
 
+  describe('correcting updates', () => {
+    const now = Date.now();
+    const iso = (offsetMin: number) => new Date(now + offsetMin * 60_000).toISOString();
+    let id: string;
+
+    beforeEach(async () => {
+      id = (await store.create(input())).id;
+      await store.recordEvent(id, { kind: 'departed', at: iso(-120), place: place('Skopje', 'MK'), note: '' }, now);
+      await store.recordEvent(id, { kind: 'position', at: iso(-60), place: place('Nis', 'RS'), note: '' }, now);
+      await store.recordEvent(id, { kind: 'break', at: iso(-30), place: null, note: '' }, now);
+    });
+
+    it('changes the time, place and note, and the driving time follows', async () => {
+      const [, position, pause] = store.events.forLoad(id);
+      await store.correctEvent(position.id, { at: iso(-50), place: place('Leskovac', 'RS'), note: ' wrong city ' }, now);
+      expect(store.events.byId(position.id)).toMatchObject({ kind: 'position', at: iso(-50), note: 'wrong city', place: { city: 'Leskovac' } });
+      expect(store.byId(id)?.lastEventAt).toBe(iso(-30)); // not the latest update
+
+      expect(store.drivingTime('d-12', now).continuousMin).toBeCloseTo(90);
+      await store.correctEvent(pause.id, { at: iso(-20), place: null, note: '' }, now);
+      expect(store.byId(id)).toMatchObject({ phase: 'resting', lastEventAt: iso(-20) });
+      expect(store.drivingTime('d-12', now).continuousMin).toBeCloseTo(100);
+    });
+
+    it('keeps the updates in order, not in the future and with the place they need', async () => {
+      const [, position, pause] = store.events.forLoad(id);
+      const at = place('Nis', 'RS');
+      await expect(store.correctEvent(position.id, { at: iso(-121), place: at, note: '' }, now)).rejects.toThrow('before the previous');
+      await expect(store.correctEvent(position.id, { at: iso(-29), place: at, note: '' }, now)).rejects.toThrow('after the next');
+      await expect(store.correctEvent(pause.id, { at: iso(30), place: null, note: '' }, now)).rejects.toThrow('future');
+      await expect(store.correctEvent(position.id, { at: iso(-60), place: null, note: '' }, now)).rejects.toThrow('needs the place');
+    });
+
+    it('undoes the latest update only, back to a planned load that can be deleted', async () => {
+      const [departed, position, pause] = store.events.forLoad(id);
+      await expect(store.undoLastEvent(id, position.id)).rejects.toThrow('Only the latest');
+      await store.undoLastEvent(id, pause.id);
+      expect(store.byId(id)).toMatchObject({ phase: 'driving', lastEventAt: iso(-60) });
+      await store.undoLastEvent(id, position.id);
+      await store.undoLastEvent(id, departed.id);
+      expect(store.byId(id)).toMatchObject({ phase: 'planned', lastEventAt: null });
+      await store.remove(id);
+      expect(store.byId(id)).toBeUndefined();
+    });
+  });
+
   it('deletes planned and cancelled loads, with their updates', async () => {
     const planned = await store.create(input());
     await store.remove(planned.id);
