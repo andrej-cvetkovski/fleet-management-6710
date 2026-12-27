@@ -146,6 +146,14 @@ export function isActive(phase: LoadPhase): boolean {
   return phase === 'driving' || phase === 'resting' || phase === 'at_border';
 }
 
+/**
+ * Only loads that were never on the road can be deleted: the updates of a driven load
+ * are also its driver's driving time. Mirrored by supabase/migrations/0007_delete_loads.sql.
+ */
+export function canDelete(phase: LoadPhase): boolean {
+  return phase === 'planned' || phase === 'cancelled';
+}
+
 /** Is the driver behind the wheel after this update? Used by the AETR estimate. */
 export function isDrivingAfter(kind: RoadEventKind): boolean {
   return PHASE_AFTER[kind] === 'driving';
