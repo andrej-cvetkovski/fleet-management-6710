@@ -26,7 +26,6 @@ import {
   RoadEventKind,
   STOP_LABELS,
   UPDATE_DUE_MIN,
-  canDelete,
   formatMinutes,
   isActive,
   lastUnloading,
@@ -57,7 +56,6 @@ export class LoadDetail {
   protected readonly drivers = inject(DriversStore);
   protected readonly canEdit = inject(AuthService).canEditLoads;
 
-  protected readonly canDelete = canDelete;
   protected readonly phaseLabels = PHASE_LABELS;
   protected readonly phaseDetail = PHASE_DETAIL;
   protected readonly eventLabels = EVENT_LABELS;
@@ -179,9 +177,17 @@ export class LoadDetail {
   protected deleteLoad(): void {
     const load = this.load();
     if (!load) return;
+    const driven = load.phase !== 'planned' && load.phase !== 'cancelled';
+    const notes = [
+      `Are you sure you want to delete ${load.reference}?`,
+      isActive(load.phase) ? 'It is on the road now.' : '',
+      driven ? 'Its road updates will be deleted too.' : '',
+      driven && load.driverId ? `Its driving will no longer count in ${this.driverName() || 'the driver'}'s driving time.` : '',
+      'Invoices keep their details. This cannot be undone.',
+    ];
     confirmAction(this.dialog, {
       title: `Delete ${load.reference}?`,
-      message: 'The load and its route will be deleted. Invoices made from it keep their details. This cannot be undone.',
+      message: notes.filter(Boolean).join(' '),
       confirm: 'Delete load',
     }).subscribe(async (ok) => {
       if (!ok) return;

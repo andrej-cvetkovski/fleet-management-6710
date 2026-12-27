@@ -3,7 +3,7 @@ import { DataTable, newId } from '../../shared/data-table';
 import { AetrStatus, aetrStatus, drivingIntervals } from './aetr';
 import { ArrivalEstimate, drivingLeft, estimateArrival, isUpdateTooOld } from './arrival';
 import { remainingRoadKm } from './distance';
-import { EVENT_LABELS, Load, LoadInput, PHASE_AFTER, RoadEvent, RoadEventCorrection, RoadEventInput, applyEvent, canDelete, isActive, needsPlace } from './load.model';
+import { EVENT_LABELS, Load, LoadInput, PHASE_AFTER, RoadEvent, RoadEventCorrection, RoadEventInput, applyEvent, isActive, needsPlace } from './load.model';
 import { seedLoads, seedRoadEvents } from './loads.seed';
 
 /** An update may be entered up to 5 minutes ahead, to allow for clocks that are slightly off. */
@@ -123,11 +123,12 @@ export class LoadsStore extends DataTable<Load> {
     return this.replace({ ...existing, ...normalize(input) });
   }
 
-  /** Deletes a load that was never on the road. Invoices made from it keep their copied details. */
+  /**
+   * Deletes a load and its updates, so its driving no longer counts in the driver's driving time.
+   * Invoices made from it keep their copied details.
+   */
   async remove(id: string): Promise<void> {
-    const load = this.byId(id);
-    if (!load) throw new Error('This load no longer exists.');
-    if (!canDelete(load.phase)) throw new Error('Only planned or cancelled loads can be deleted.');
+    if (!this.byId(id)) throw new Error('This load no longer exists.');
     await this.delete(id);
     this.events.forgetLoad(id);
   }

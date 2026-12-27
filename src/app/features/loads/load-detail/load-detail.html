@@ -29,12 +29,10 @@
     </div>
     @if (canEdit()) {
       <div class="header-actions">
-        @if (canDelete(l.phase)) {
-          <button mat-stroked-button type="button" (click)="deleteLoad()">
-            <mat-icon>delete</mat-icon>
-            Delete
-          </button>
-        }
+        <button mat-stroked-button type="button" (click)="deleteLoad()">
+          <mat-icon>delete</mat-icon>
+          Delete
+        </button>
         <a mat-stroked-button [routerLink]="['/loads', l.id, 'edit']">
           <mat-icon>edit</mat-icon>
           Edit

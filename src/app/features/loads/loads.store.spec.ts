@@ -217,10 +217,14 @@ describe('LoadsStore', () => {
     expect(store.events.forLoad(cancelled.id)).toEqual([]);
   });
 
-  it('refuses to delete a load that was on the road, because its updates are driving time', async () => {
-    await expect(store.remove('l-0412')).rejects.toThrow('Only planned or cancelled'); // on the road
-    await expect(store.remove('l-0401')).rejects.toThrow('Only planned or cancelled'); // unloaded
-    expect(store.byId('l-0412')).toBeDefined();
+  it('deletes loads that were on the road, and their driving no longer counts', async () => {
+    const now = Date.now();
+    expect(store.drivingTime('d-01', now).hasData).toBe(true);
+    await store.remove('l-0412'); // on the road
+    await store.remove('l-0401'); // unloaded
+    expect(store.byId('l-0412')).toBeUndefined();
+    expect(store.events.forLoad('l-0412')).toEqual([]);
+    expect(store.drivingTime('d-01', now).hasData).toBe(false);
   });
 
   it("finds a driver's or truck's current load", () => {
