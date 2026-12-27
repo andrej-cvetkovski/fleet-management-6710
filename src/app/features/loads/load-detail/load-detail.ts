@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { Clock } from '../../../core/clock';
 import { placeLabel, placeShort } from '../../../core/data/places';
 import { formatDateTime, formatWhen } from '../../../shared/datetime';
+import { confirmAction } from '../../../shared/confirm-dialog/confirm-dialog';
 import { PageState } from '../../../shared/page-state/page-state';
 import { ClientsStore } from '../../clients/clients.store';
 import { DriversStore, driverName } from '../../drivers/drivers.store';
@@ -25,6 +26,7 @@ import {
   RoadEventKind,
   STOP_LABELS,
   UPDATE_DUE_MIN,
+  canDelete,
   formatMinutes,
   isActive,
   lastUnloading,
@@ -47,6 +49,7 @@ export class LoadDetail {
 
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
   private readonly clock = inject(Clock);
   protected readonly store = inject(LoadsStore);
   protected readonly clients = inject(ClientsStore);
@@ -54,6 +57,7 @@ export class LoadDetail {
   protected readonly drivers = inject(DriversStore);
   protected readonly canEdit = inject(AuthService).canEditLoads;
 
+  protected readonly canDelete = canDelete;
   protected readonly phaseLabels = PHASE_LABELS;
   protected readonly phaseDetail = PHASE_DETAIL;
   protected readonly eventLabels = EVENT_LABELS;
@@ -170,6 +174,25 @@ export class LoadDetail {
 
   protected when(iso: string): string {
     return formatWhen(iso, this.clock.now());
+  }
+
+  protected deleteLoad(): void {
+    const load = this.load();
+    if (!load) return;
+    confirmAction(this.dialog, {
+      title: `Delete ${load.reference}?`,
+      message: 'The load and its route will be deleted. Invoices made from it keep their details. This cannot be undone.',
+      confirm: 'Delete load',
+    }).subscribe(async (ok) => {
+      if (!ok) return;
+      try {
+        await this.store.remove(load.id);
+        this.snackBar.open(`${load.reference} deleted`, undefined, { duration: 2500 });
+        await this.router.navigateByUrl('/loads');
+      } catch (e) {
+        this.snackBar.open(e instanceof Error ? e.message : 'The load could not be deleted.', 'Close');
+      }
+    });
   }
 
   protected record(kind: RoadEventKind): void {
