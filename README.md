@@ -23,7 +23,7 @@ All the people are made up. Logins are Supabase Auth accounts; public sign-up is
 
 | Who can…                                   | Dispatcher | Accountant | Maintenance | Admin |
 | ------------------------------------------ | :--------: | :--------: | :---------: | :---: |
-| Add and edit loads, record road updates    |     ✓      |            |             |   ✓   |
+| Add, edit, delete loads; road updates      |     ✓      |            |             |   ✓   |
 | Add, edit, delete vehicles; log repairs    |            |            |      ✓      |   ✓   |
 | See and create invoices                    |            |     ✓      |             |   ✓   |
 
@@ -46,6 +46,8 @@ Leaflet with OpenStreetMap tiles for the maps; Supabase Realtime so open pages u
 - `supabase/migrations/0004_maintenance_and_invoices.sql`: the maintenance role (only maintenance and admins change vehicles and repairs) and the invoices table (accountant and admins only).
 - `supabase/migrations/0005_documents.sql`: trucks' transport license and tachograph, CMR insurance for trucks only, and the company's own transport licenses.
 - `supabase/migrations/0006_own_vehicle_documents.sql`: documents are tracked for our own vehicles only.
+- `supabase/migrations/0007_delete_loads.sql`: only loads that were never on the road can be deleted.
+- `supabase/migrations/0008_correct_road_updates.sql`: a road update can be corrected, and the latest one undone.
 - `supabase/seed.sql`: all the made-up sample data; `supabase/seed-loads.sql`: only loads and road updates. Both are generated from the same TypeScript seed files the unit tests use, with `npm run seed:sql`. Times are relative to when the SQL runs, so the demo always looks current.
 - The app holds only the publishable key, which is meant to be public. The secret key is never in the code.
 
@@ -74,6 +76,8 @@ The app connects to the project's Supabase database. To use your own, run the mi
 
 - **Loads board** (`/loads`): loads on the road with a map of their last known positions, status, time since the last update and each driver's driving time.
 - **Road updates:** the dispatcher records departures, positions, breaks, border arrival and crossing, and unloading after calling the driver. An active load should be updated every **15 minutes**; after 15 it shows "Update due", after 25 "Overdue", with a counter in the top bar and the browser tab.
+- **Correcting mistakes:** the time, place and note of any update can be changed, as long as the updates stay in order. If the wrong thing was recorded, the latest update can be undone, which puts the load back in the status it had before. The driving time and arrival estimate are worked out again.
+- **Deleting loads:** only planned and cancelled loads can be deleted. A driven load stays, because its updates are the driver's driving time.
 - **Driving time (AETR):** from those updates the app estimates when each driver needs a break: 4 h 30 of driving, then 45 minutes (or 15 + 30); 9 h a day (10 h twice a week); 56 h a week; 90 h in two weeks. It is an estimate from the dispatcher's updates, not the tachograph.
 - **Arrival estimate:** for loads with our own driver, the load page and the board show when the truck should arrive, breaks and daily rests included, and whether that is later than planned. The road distance left is the straight line × 1.3, driven at 70 km/h; the app then plays the trip forward, adding a 45-minute break after 4 h 30 and an 11-hour rest after the day's driving limit. Border waiting, traffic and time at stops on the way are not included. If a driving truck has had no update for 4 h 30, there is no estimate until someone records one.
 - **City search:** routes and positions are picked from every European city with 5,000+ inhabitants (about 20,000), loaded only when needed.

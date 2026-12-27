@@ -122,3 +122,13 @@
 - **They work for every truck:** no device to buy and install and no app for the driver, so subcontractors' trucks are followed the same way as ours.
 - **They stay current:** a reminder after 15 minutes without an update, "Overdue" after 25, and Supabase Realtime shows each new update to everyone straight away.
 - **The trade-off:** the map shows the last recorded position, not a moving truck, and it depends on the dispatcher calling the driver.
+
+## 2026-12-27 (later): Deleting loads and correcting road updates
+
+- **Why:** the two gaps left in the professor's notes.
+- **Delete a load:** a button on the load page, for planned and cancelled loads only. The updates of a driven load are also its driver's driving time, so deleting it would make the driver look more rested than they are. Invoices keep their copied details.
+- **Correct an update:** the time, place and note of any update can be changed from the load page. The time has to stay between the updates before and after it.
+- **Undo the latest update:** for when the wrong thing was recorded. The load goes back to the status it had before. A load that departed by mistake can be undone back to planned, and then deleted.
+- **Driving time and arrival** need no extra code: they are always worked out from the updates, so they follow a correction by themselves.
+- **Database** (`0007_delete_loads.sql`, `0008_correct_road_updates.sql`): the same rules as triggers, for dispatchers and admins only. Both must be run in Supabase.
+- Tests: 155 pass. All the migrations were also run on a local Postgres, and the new buttons were tried in a browser with sample data.
