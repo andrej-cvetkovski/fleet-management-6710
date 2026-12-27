@@ -132,3 +132,10 @@
 - **Driving time and arrival** need no extra code: they are always worked out from the updates, so they follow a correction by themselves.
 - **Database** (`0007_delete_loads.sql`, `0008_correct_road_updates.sql`): the same rules as triggers, for dispatchers and admins only. Both must be run in Supabase.
 - Tests: 155 pass. All the migrations were also run on a local Postgres, and the new buttons were tried in a browser with sample data.
+
+## 2026-12-27 (evening): Any load can be deleted
+
+- **Changed:** Delete is now on every load, at any time, instead of only planned and cancelled ones. Hiding the button was confusing: it looked as if loads still couldn't be deleted.
+- **Always asks first:** a pop-up asks if you are sure. For a driven load it also says that the road updates go with it and that the driving will no longer count in the driver's driving time.
+- **Database** (`0009_delete_any_load.sql`): removes the rule from `0007`. Only dispatchers and admins can delete, as before.
+- Tests: 155 pass.
