@@ -114,3 +114,11 @@
 - **Not included:** border waiting, traffic, time at stops on the way, the reduced 9-hour rest, and loads with a subcontractor's driver.
 - **Smaller commits:** this feature is split into one commit per step.
 - Tests: 150 pass.
+
+## 2026-12-27: Live GPS tracking dropped
+
+- **Decision:** the live GPS tracking from the proposal is cancelled. Road updates recorded by the dispatcher replace it, and they are way more effective for this app.
+- **They say what the truck is doing, not only where it is:** a GPS point can't tell a break from a border queue or an unloading. The driving time, the next break and the arrival estimate are all worked out from those events.
+- **They work for every truck:** no device to buy and install and no app for the driver, so subcontractors' trucks are followed the same way as ours.
+- **They stay current:** a reminder after 15 minutes without an update, "Overdue" after 25, and Supabase Realtime shows each new update to everyone straight away.
+- **The trade-off:** the map shows the last recorded position, not a moving truck, and it depends on the dispatcher calling the driver.
