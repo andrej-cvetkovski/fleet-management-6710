@@ -113,6 +113,11 @@ mat-icon.inline {
     display: flex;
     gap: 12px;
   }
+  .event-actions {
+    display: flex;
+    flex: none;
+    margin-left: auto;
+  }
   .note {
     margin-top: 2px;
     font-size: 14px;

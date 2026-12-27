@@ -195,6 +195,23 @@ export class LoadDetail {
     });
   }
 
+  /** Changes the time, place or note of an update. */
+  protected correct(event: RoadEvent): void {
+    const load = this.load();
+    if (!load) return;
+    this.dialog
+      .open<RoadEventDialog, RoadEventDialogData, RoadEvent>(RoadEventDialog, {
+        data: { load, kind: event.kind, event },
+        width: '640px',
+        maxWidth: '95vw',
+        autoFocus: 'dialog',
+      })
+      .afterClosed()
+      .subscribe((saved) => {
+        if (saved) this.snackBar.open('Update corrected', undefined, { duration: 2500 });
+      });
+  }
+
   protected record(kind: RoadEventKind): void {
     const load = this.load();
     if (!load) return;

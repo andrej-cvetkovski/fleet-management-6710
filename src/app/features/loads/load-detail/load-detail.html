@@ -224,6 +224,13 @@
                   <div class="note">{{ e.note }}</div>
                 }
               </div>
+              @if (canEdit()) {
+                <div class="event-actions">
+                  <button mat-icon-button type="button" (click)="correct(e)" [attr.aria-label]="'Correct: ' + eventLabels[e.kind] + ', ' + when(e.at)">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                </div>
+              }
             </li>
           }
         </ol>
