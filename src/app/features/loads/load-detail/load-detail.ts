@@ -212,6 +212,23 @@ export class LoadDetail {
       });
   }
 
+  /** Removes the latest update, e.g. when the wrong kind was recorded. */
+  protected undo(event: RoadEvent): void {
+    confirmAction(this.dialog, {
+      title: `Undo "${EVENT_LABELS[event.kind]}"?`,
+      message: 'The update will be removed and the load goes back to the status it had before. The driving time is worked out again.',
+      confirm: 'Undo update',
+    }).subscribe(async (ok) => {
+      if (!ok) return;
+      try {
+        await this.store.undoLastEvent(event.loadId, event.id);
+        this.snackBar.open('Update removed', undefined, { duration: 2500 });
+      } catch (e) {
+        this.snackBar.open(e instanceof Error ? e.message : 'The update could not be removed.', 'Close');
+      }
+    });
+  }
+
   protected record(kind: RoadEventKind): void {
     const load = this.load();
     if (!load) return;

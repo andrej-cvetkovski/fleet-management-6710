@@ -226,6 +226,11 @@
               </div>
               @if (canEdit()) {
                 <div class="event-actions">
+                  @if ($first) {
+                    <button mat-icon-button type="button" (click)="undo(e)" [attr.aria-label]="'Undo the latest update: ' + eventLabels[e.kind]">
+                      <mat-icon>undo</mat-icon>
+                    </button>
+                  }
                   <button mat-icon-button type="button" (click)="correct(e)" [attr.aria-label]="'Correct: ' + eventLabels[e.kind] + ', ' + when(e.at)">
                     <mat-icon>edit</mat-icon>
                   </button>
