@@ -35,7 +35,7 @@
 - **Dashboard**: "Documents needing action" now comes from the real vehicle data.
 - **Expiry rules** (`shared/expiry.ts`): pure functions for expired / due within 30 days / OK / no date, counting calendar days so daylight-saving changes and late-evening use don't shift results.
 - **Shared store base** (`shared/local-table.ts`): clients, vehicles, drivers and repairs share one loading/saving base, ready to swap for Supabase.
-- **Left out**: the old PIN 1–3 fields (dropped for good). The equipment checklist and deleting vehicles are left for later.
+- **Left out**: the old PIN 1–3 fields (dropped for good). The equipment checklist and deleting vehicles are left for later. *(Since then: deleting vehicles was added on 23 December; the equipment checklist was dropped on 27 December.)*
 - Tests: 39 pass (expiry rules, vehicle coupling and duplicates, repairs, drivers, clients, validators).
 
 ## 2026-12-17 (evening): Oil changes
@@ -73,7 +73,7 @@
 - **Live:** loads and road updates use Supabase Realtime, so viewers see a dispatcher's update without reloading.
 - **Dashboard, clients, drivers** now use the real loads; the old sample-loads file is gone. "Unloads by country" counts unloaded loads of the last 12 months.
 - **Sample data:** 21 loads with 134 road updates, all relative to the time the seed runs: one driver 30 minutes from a break, one on a break, one waiting at the border with an overdue update, one close to the daily limit, planned and finished loads, a subcontracted load and a cancelled one.
-- Not done yet: the rest-aware ETA, deleting loads, and correcting a wrong road update (for now, add the right one after it).
+- Not done yet: the rest-aware ETA, deleting loads, and correcting a wrong road update (for now, add the right one after it). *(All done since: the ETA on 24 December, the other two on 27 December.)*
 - Tests: 103 pass (AETR rules, status rules, reminders, city search, loads store and seed data).
 - **Later the same day:** admins can now change loads as well as dispatchers (`can_edit_loads()` replaces `is_dispatcher()`, in `0003_admins_edit_loads.sql`); only the accountant is view-only. Viktor Nikolov's role changed from admin to dispatcher, and Andrej Cvetkovski was added as the admin.
 
@@ -100,7 +100,7 @@
 - Removed the unused "coming soon" page (every section in the sidebar is built now).
 - **Macedonian translation:** tried, then taken out on purpose. A language switch may come in a later version.
 - **README:** added how to run the project locally, a short section on vehicles, drivers and clients, the full project layout, and the migrations in order.
-- **Not done:** the rest-aware ETA, deleting loads, and correcting a wrong road update (add the right one after it instead).
+- **Not done:** the rest-aware ETA, deleting loads, and correcting a wrong road update (add the right one after it instead). *(All done since: the ETA on 24 December, the other two on 27 December.)*
 - **Database setup done:** migrations `0001` to `0006` are run in Supabase, and every login in the README (including `marko.petrovski@fleet.mk`) exists in Supabase Auth.
 - Tests: 130 pass (also where Remember me keeps the session). The build passes with no warnings.
 
